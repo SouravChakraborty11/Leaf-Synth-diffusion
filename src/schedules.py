@@ -26,17 +26,17 @@ def cosine_betas(T: int = 1000, s: float = 0.008, max_beta: float = 0.999):
     return torch.tensor(betas, dtype=torch.float64)
 
 
-def make_betas(name: str, T: int = 1000):
+def make_betas(name: str, T: int = 1000, cosine_s: float = 0.008):
     if name == "linear":
         return linear_betas(T)
     if name == "cosine":
-        return cosine_betas(T)
+        return cosine_betas(T, s=cosine_s)
     raise ValueError(f"Unknown schedule '{name}' (use 'linear' or 'cosine')")
 
 
-def make_schedule(name: str, T: int = 1000):
+def make_schedule(name: str, T: int = 1000, cosine_s: float = 0.008):
     """Return every pre-computed array used by the samplers / training loss."""
-    betas = make_betas(name, T)
+    betas = make_betas(name, T, cosine_s)
     alphas = 1.0 - betas
     ab = torch.cumprod(alphas, dim=0)
     ab_prev = torch.cat([torch.ones(1, dtype=torch.float64), ab[:-1]])

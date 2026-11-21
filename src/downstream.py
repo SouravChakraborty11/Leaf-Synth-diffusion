@@ -1,12 +1,12 @@
 """Downstream proof: does synthetic data help a classifier under data scarcity?
 
-Trains ResNet18 (from scratch) on
-  (a) 10% of real train images,
-  (b) 10% real + synthetic images from the improved model,
-  (c) 100% real train images (upper bound),
-and reports accuracy / macro-F1 on the real held-out test set.
+Default run: ResNet18 (from scratch) trained on
+  (a) 10% of real train images, (b) 10% real + synthetic, (c) 100% real (upper bound);
+accuracy / macro-F1 are measured on the real held-out test set.  -> results/downstream.csv
 
     python -m src.downstream --data data/tomato64.pt --synth_per_class 500
+    python -m src.downstream --grid        # real-fraction x synthetic-amount x guidance study
+                                           # -> results/sweeps/downstream_grid.csv
 """
 import argparse
 from pathlib import Path
@@ -21,21 +21,17 @@ from .data import load_cache, to_float
 from .diffusion import load_model, to_uint8
 
 
-def make_resnet(n_classes):
-    m = torchvision.models.resnet18(weights=None, num_classes=n_classes)
-    return m
-
-
 def train_eval(x, y, xt, yt, n_classes, epochs, batch, lr, dev, seed):
     torch.manual_seed(seed)
-    m = make_resnet(n_classes).to(dev)
+    m = torchvision.models.resnet18(weights=None, num_classes=n_classes).to(dev)
     opt = torch.optim.AdamW(m.parameters(), lr=lr, weight_decay=1e-4)
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=lr, total_steps=epochs * max(1, len(x) // batch))
+    spe = max(1, len(x) // batch)
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=lr, total_steps=epochs * spe)
     x, y = x.to(dev), y.to(dev)
     for _ in range(epochs):
         m.train()
         perm = torch.randperm(len(x), device=dev)
-        for i in range(max(1, len(x) // batch)):
+        for i in range(spe):
             idx = perm[i * batch:(i + 1) * batch]
             xb = to_float(x[idx])
             flip = torch.rand(len(xb), device=dev) < 0.5
@@ -49,6 +45,41 @@ def train_eval(x, y, xt, yt, n_classes, epochs, batch, lr, dev, seed):
             preds.append(m(to_float(xt[i:i + 256]).to(dev)).argmax(1).cpu())
     p = torch.cat(preds).numpy()
     return accuracy_score(yt.numpy(), p), f1_score(yt.numpy(), p, average="macro")
+
+
+def multi_seed(x, y, xt, yt, K, a, dev):
+    accs, f1s = [], []
+    for s in range(a.seeds):
+        acc, f1 = train_eval(x, y, xt, yt, K, a.epochs, a.batch, a.lr, dev, s)
+        accs.append(acc); f1s.append(f1)
+    t = torch.tensor
+    return {"accuracy": t(accs).mean().item(), "accuracy_std": t(accs).std(unbiased=False).item(),
+            "macro_f1": t(f1s).mean().item(), "macro_f1_std": t(f1s).std(unbiased=False).item()}
+
+
+def stratified(y, K, frac, seed):
+    g = torch.Generator().manual_seed(seed)
+    keep = []
+    for c in range(K):
+        idx = (y == c).nonzero().squeeze(1)
+        keep.append(idx[torch.randperm(len(idx), generator=g)][:max(1, round(frac * len(idx)))])
+    return torch.cat(keep)
+
+
+def synth(bundle, per_class, K, steps, guidance, seed, gen_batch, dev):
+    labels = torch.arange(per_class * K) % K
+    g = torch.Generator(device=dev).manual_seed(seed)
+    outs = []
+    for i in range(0, len(labels), gen_batch):
+        y = labels[i:i + gen_batch].to(dev)
+        outs.append(to_uint8(bundle.diffusion.sample(bundle.model, y, bundle.img_size, "ddim", steps,
+                                                     guidance=guidance, generator=g)).cpu())
+    return torch.cat(outs), labels
+
+
+def take_per_class(x, y, K, n):
+    idx = torch.cat([(y == c).nonzero().squeeze(1)[:n] for c in range(K)])
+    return x[idx], y[idx]
 
 
 def main():
@@ -66,52 +97,72 @@ def main():
     ap.add_argument("--gen_batch", type=int, default=100)
     ap.add_argument("--seeds", type=int, default=3, help="classifier seeds to average")
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--grid", action="store_true", help="run the hyperparameter grid instead")
+    ap.add_argument("--grid_fracs", type=float, nargs="+", default=[0.02, 0.05, 0.10, 0.20])
+    ap.add_argument("--grid_synth", type=int, nargs="+", default=[0, 100, 250, 500])
+    ap.add_argument("--grid_guidance", type=float, nargs="+", default=[1.0, 2.0, 4.0])
     a = ap.parse_args()
 
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     data = load_cache(a.data)
     K = len(data["classes"])
     trx, try_, tex, tey = data["train_x"], data["train_y"], data["test_x"], data["test_y"]
-
-    g = torch.Generator().manual_seed(a.seed)
-    keep = []
-    for c in range(K):                                   # stratified 10% subset
-        idx = (try_ == c).nonzero().squeeze(1)
-        idx = idx[torch.randperm(len(idx), generator=g)][:max(1, round(a.frac * len(idx)))]
-        keep.append(idx)
-    keep = torch.cat(keep)
-    rx, ry = trx[keep], try_[keep]
-    print(f"real subset: {len(rx)} images ({a.frac:.0%} of {len(trx)})")
-
     bundle = load_model(a.ckpt, dev)
-    labels = torch.arange(a.synth_per_class * K) % K
-    gen = torch.Generator(device=dev).manual_seed(a.seed)
-    outs = []
-    for i in range(0, len(labels), a.gen_batch):
-        y = labels[i:i + a.gen_batch].to(dev)
-        outs.append(to_uint8(bundle.diffusion.sample(bundle.model, y, bundle.img_size, "ddim",
-                                                     a.steps, guidance=a.guidance, generator=gen)).cpu())
-    sx, sy = torch.cat(outs), labels
-    print(f"synthetic: {len(sx)} images")
+    out = Path(a.results_dir)
 
-    setups = [(f"Real {a.frac:.0%} only", rx, ry, len(rx), 0),
-              (f"Real {a.frac:.0%} + synthetic", torch.cat([rx, sx]), torch.cat([ry, sy]), len(rx), len(sx)),
-              ("Real 100% (upper bound)", trx, try_, len(trx), 0)]
+    if not a.grid:
+        keep = stratified(try_, K, a.frac, a.seed)
+        rx, ry = trx[keep], try_[keep]
+        print(f"real subset: {len(rx)} images ({a.frac:.0%} of {len(trx)})")
+        sx, sy = synth(bundle, a.synth_per_class, K, a.steps, a.guidance, a.seed, a.gen_batch, dev)
+        setups = [(f"Real {a.frac:.0%} only", rx, ry, len(rx), 0),
+                  (f"Real {a.frac:.0%} + synthetic", torch.cat([rx, sx]), torch.cat([ry, sy]), len(rx), len(sx)),
+                  ("Real 100% (upper bound)", trx, try_, len(trx), 0)]
+        rows = []
+        for name, x, y, n_real, n_syn in setups:
+            rows.append({"setup": name, "n_real": n_real, "n_synthetic": n_syn, "n_train_total": len(x),
+                         **multi_seed(x, y, tex, tey, K, a, dev), "test_images": len(tex), "seeds": a.seeds})
+            print(rows[-1], flush=True)
+        out.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame(rows).to_csv(out / "downstream.csv", index=False)
+        print(pd.DataFrame(rows).round(4).to_string())
+        return
+
+    # ---------------------------------------------------------------- grid study
+    out = out / "sweeps"; out.mkdir(parents=True, exist_ok=True)
+    max_syn = max(a.grid_synth)
+    pools = {w: synth(bundle, max_syn, K, a.steps, w, a.seed, a.gen_batch, dev) for w in a.grid_guidance}
+    print("synthetic pools generated", flush=True)
     rows = []
-    for name, x, y, n_real, n_syn in setups:
-        accs, f1s = [], []
-        for s in range(a.seeds):
-            acc, f1 = train_eval(x, y, tex, tey, K, a.epochs, a.batch, a.lr, dev, s)
-            accs.append(acc); f1s.append(f1)
-        t = torch.tensor
-        rows.append({"setup": name, "n_real": n_real, "n_synthetic": n_syn, "n_train_total": len(x),
-                     "accuracy": t(accs).mean().item(), "accuracy_std": t(accs).std(unbiased=False).item(),
-                     "macro_f1": t(f1s).mean().item(), "macro_f1_std": t(f1s).std(unbiased=False).item(),
-                     "test_images": len(tex), "seeds": a.seeds})
+
+    def record(kind, frac, n_syn, w, x, y, n_real):
+        r = multi_seed(x, y, tex, tey, K, a, dev)
+        rows.append({"kind": kind, "real_frac": frac, "n_real": n_real, "synth_per_class": n_syn,
+                     "n_synthetic": n_syn * K, "guidance": w, "seeds": a.seeds, **r})
         print(rows[-1], flush=True)
-    out = Path(a.results_dir); out.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame(rows).to_csv(out / "downstream.csv", index=False)
-    print(pd.DataFrame(rows).round(4).to_string())
+        pd.DataFrame(rows).to_csv(out / "downstream_grid.csv", index=False)
+
+    wmain = 2.0 if 2.0 in pools else a.grid_guidance[0]
+    for frac in a.grid_fracs:                                   # fraction x synthetic amount
+        keep = stratified(try_, K, frac, a.seed)
+        rx, ry = trx[keep], try_[keep]
+        for n_syn in a.grid_synth:
+            if n_syn == 0:
+                record("real+synth", frac, 0, 0.0, rx, ry, len(rx)); continue
+            sx, sy = take_per_class(*pools[wmain], K, n_syn)
+            record("real+synth", frac, n_syn, wmain, torch.cat([rx, sx]), torch.cat([ry, sy]), len(rx))
+    keep = stratified(try_, K, 0.10, a.seed)                    # guidance study at 10% real
+    rx, ry = trx[keep], try_[keep]
+    for w in a.grid_guidance:
+        if w == wmain:
+            continue
+        sx, sy = take_per_class(*pools[w], K, max_syn)
+        record("real+synth", 0.10, max_syn, w, torch.cat([rx, sx]), torch.cat([ry, sy]), len(rx))
+    for w in a.grid_guidance:                                   # synthetic only (train-on-synthetic, test-on-real)
+        sx, sy = take_per_class(*pools[w], K, max_syn)
+        record("synthetic-only", 0.0, max_syn, w, sx, sy, 0)
+    record("real-only", 1.0, 0, 0.0, trx, try_, len(trx))       # upper bound
+    print(f"saved {out / 'downstream_grid.csv'}")
 
 
 if __name__ == "__main__":

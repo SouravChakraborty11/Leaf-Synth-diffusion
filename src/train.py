@@ -37,9 +37,12 @@ def main():
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--ema", type=float, default=0.999)
     ap.add_argument("--T", type=int, default=1000)
+    ap.add_argument("--cosine_s", type=float, default=0.008, help="cosine schedule offset s")
+    ap.add_argument("--snapshots", type=int, nargs="*", default=[],
+                    help="epochs at which an extra ema checkpoint <name>_ep<E>.pt is saved")
     ap.add_argument("--p_uncond", type=float, default=0.1)
-    ap.add_argument("--base", type=int, default=72)
-    ap.add_argument("--ch_mult", type=int, nargs="+", default=[1, 2, 3, 4])
+    ap.add_argument("--base", type=int, default=32)
+    ap.add_argument("--ch_mult", type=int, nargs="+", default=[1, 2, 4, 8, 8])
     ap.add_argument("--num_res", type=int, default=2)
     ap.add_argument("--attn_res", type=int, nargs="+", default=[16])
     ap.add_argument("--dropout", type=float, default=0.1)
@@ -59,14 +62,14 @@ def main():
     x_all = data["train_x"].to(dev)                     # uint8, N,3,H,W (train split only)
     y_all = data["train_y"].to(dev)
     N, img = len(x_all), data["img_size"]
-    cfg = {"schedule": a.schedule, "T": a.T, "classes": list(data["classes"]), "img_size": img,
+    cfg = {"schedule": a.schedule, "T": a.T, "cosine_s": a.cosine_s, "classes": list(data["classes"]), "img_size": img,
            "model_args": {"base": a.base, "ch_mult": list(a.ch_mult), "num_res": a.num_res,
                           "attn_res": list(a.attn_res), "dropout": a.dropout},
            "train_args": {k: v for k, v in vars(a).items() if k not in ("data",)}}
 
     model = build_model(cfg).to(dev)
     ema = copy.deepcopy(model).eval().requires_grad_(False)
-    diff = Diffusion(a.schedule, a.T, dev)
+    diff = Diffusion(a.schedule, a.T, dev, a.cosine_s)
     opt = torch.optim.Adam(model.parameters(), lr=a.lr)
     scaler = torch.amp.GradScaler("cuda", enabled=amp)
     print(f"device={dev} amp={amp} params={count_params(model) / 1e6:.1f}M "
@@ -83,10 +86,13 @@ def main():
         history, step, start_ep = st["history"], st["step"], st["epoch"]
         print(f"resumed from epoch {start_ep}, step {step}")
 
-    def save(epoch):
+    def save_ema(path, epoch):
         torch.save({"config": cfg, "ema": {k: v.half() if v.is_floating_point() else v
                                             for k, v in ema.state_dict().items()},
-                    "epoch": epoch, "step": step}, ck_dir / f"{a.name}.pt")
+                    "epoch": epoch, "step": step}, path)
+
+    def save(epoch):
+        save_ema(ck_dir / f"{a.name}.pt", epoch)
         torch.save({"model": model.state_dict(), "ema": ema.state_dict(), "opt": opt.state_dict(),
                     "scaler": scaler.state_dict(), "history": history, "step": step,
                     "epoch": epoch}, resume_path)
@@ -122,6 +128,8 @@ def main():
         history.append({"epoch": ep + 1, "step": step, "loss": tot / max(n, 1)})
         print(f"epoch {ep + 1}/{a.epochs} step {step} loss {history[-1]['loss']:.4f} "
               f"[{time.time() - t0:.0f}s]", flush=True)
+        if (ep + 1) in a.snapshots:
+            save_ema(ck_dir / f"{a.name}_ep{ep + 1}.pt", ep + 1)
         if (ep + 1) % a.save_every == 0 or ep + 1 == a.epochs or done:
             save(ep + 1)
         if done:

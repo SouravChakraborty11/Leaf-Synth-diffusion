@@ -55,7 +55,7 @@ flowchart LR
     end
 ```
 
-**Model** (`src/unet.py`): class-conditional UNet, ≈26 M parameters — sinusoidal time embedding, residual blocks with GroupNorm/SiLU, self-attention at 16×16 and in the bottleneck, class embedding with a *null* class (10 % label dropout) for classifier-free guidance. **Training** (`src/train.py`): ε-prediction MSE, T = 1000, Adam, EMA 0.999, fp16 autocast + GradScaler (fits a free Colab T4). Checkpoints embed their config so the app can rebuild the model.
+**Model** (`src/unet.py`): class-conditional UNet, ≈24 M parameters, 5 resolution levels (64→4) — sinusoidal time embedding, residual blocks with GroupNorm/SiLU, self-attention at 16×16 and in the bottleneck, class embedding with a *null* class (10 % label dropout) for classifier-free guidance. **Training** (`src/train.py`): ε-prediction MSE, T = 1000, Adam, EMA 0.999, fp16 autocast + GradScaler (fits a free Colab T4). Checkpoints embed their config so the app can rebuild the model.
 
 ## Repository layout
 
@@ -70,7 +70,31 @@ leafsynth-diffusion/
 └── .streamlit/     config.toml (green theme)
 ```
 
-## Train on Google Colab (free T4)
+## Train locally on your own GPU (recommended) and generate the report
+
+Tested target: an 8 GB laptop GPU (RTX 4060). **Plug the laptop in and set Windows power mode to *Best performance*** — on battery the GPU is power-capped and runs several times slower.
+
+```bash
+pip install -r requirements-train.txt
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124   # CUDA build of PyTorch
+# Dataset: download PlantVillage from Kaggle (https://www.kaggle.com/datasets/abdallahalidev/plantvillage-dataset),
+# unzip anywhere, then point --raw_data at the folder (class folders are found recursively).
+python -m src.run_all --raw_data D:/datasets/plantvillage --preset standard
+```
+
+One command runs everything and is **resumable** (re-run it after an interruption): dataset cache → train baseline and improved models → main evaluation → hyperparameter studies → downstream experiments → **report**.
+
+| Preset | Epochs (main / sweep) | Approx. time on an RTX 4060 laptop |
+|---|---|---|
+| `quick` | 30 / 10 | a few hours |
+| `standard` | 100 / 25 | roughly a day of wall-clock (run overnight) |
+| `full` | 200 / 40 | several days |
+
+Hyperparameter studies (`src/sweep.py`, `src/downstream.py --grid`): DDIM steps (linear vs cosine), η, guidance scale, x̂₀ clipping, training length (snapshots), batch size/latency/memory, learning rate, EMA decay, network width, label-dropout rate, cosine offset *s*, and the downstream grid (real fraction × synthetic amount × guidance, synthetic-only).
+
+The report is written to `report/LeafSynth_Report.{md,html,pdf}` (regenerate any time with `python -m src.report`; every number and interpretation sentence is computed from `results/`). Run a single stage with e.g. `python -m src.run_all --stages sweep_train report`.
+
+## Train on Google Colab (free T4) — alternative
 
 1. Push this repo to GitHub (see below), then open `notebooks/train_on_colab.ipynb` in Colab (*File → Open notebook → GitHub*). Set **Runtime → T4 GPU**.
 2. Edit the first code cell (GitHub user, HF repo, epochs) and run all cells. They: clone the repo → download PlantVillage with your `kaggle.json` → train baseline & improved → evaluate → downstream → upload checkpoints to the Hugging Face Hub → push `results/` to GitHub.

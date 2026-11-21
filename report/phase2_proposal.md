@@ -57,7 +57,7 @@ Because every step takes the previous step's output, the `T = 1000` evaluations 
 latency ≈ T · t_UNet(batch)
 ```
 
-For our ≈26 M-parameter UNet on a free Colab T4 or a CPU-only Streamlit host, this is seconds-to-minutes per image, which rules out interactive use and large-scale dataset synthesis. Simply running DDPM with fewer steps `S ≪ T` degrades quality, because the ancestral update assumes a *small* step `t → t−1` (it is derived from the one-step posterior `q(x_{t-1}|x_t, x_0)`).
+For our ≈24 M-parameter UNet on a free Colab T4 or a CPU-only Streamlit host, this is seconds-to-minutes per image, which rules out interactive use and large-scale dataset synthesis. Simply running DDPM with fewer steps `S ≪ T` degrades quality, because the ancestral update assumes a *small* step `t → t−1` (it is derived from the one-step posterior `q(x_{t-1}|x_t, x_0)`).
 
 ## 3. Fix A — cosine noise schedule
 

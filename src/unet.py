@@ -55,7 +55,7 @@ class ResBlock(nn.Module):
 class SelfAttention(nn.Module):
     def __init__(self, ch, heads=4):
         super().__init__()
-        self.heads = heads if ch % heads == 0 else 1
+        self.heads = next((h for h in range(heads, 0, -1) if ch % h == 0 and (ch // h) % 8 == 0), 1)
         self.norm = nn.GroupNorm(_groups(ch), ch)
         self.qkv = nn.Conv2d(ch, ch * 3, 1)
         self.proj = nn.Conv2d(ch, ch, 1)
@@ -65,7 +65,7 @@ class SelfAttention(nn.Module):
     def forward(self, x):
         B, C, H, W = x.shape
         q, k, v = self.qkv(self.norm(x)).reshape(B, 3, self.heads, C // self.heads, H * W).unbind(1)
-        q, k, v = (a.transpose(-1, -2) for a in (q, k, v))  # B, heads, HW, d
+        q, k, v = (a.transpose(-1, -2).contiguous() for a in (q, k, v))  # B, heads, HW, d
         h = F.scaled_dot_product_attention(q, k, v)
         h = h.transpose(-1, -2).reshape(B, C, H, W)
         return x + self.proj(h)
@@ -90,7 +90,7 @@ class Upsample(nn.Module):
 
 
 class UNet(nn.Module):
-    def __init__(self, img_size=64, in_ch=3, base=72, ch_mult=(1, 2, 3, 4), num_res=2,
+    def __init__(self, img_size=64, in_ch=3, base=32, ch_mult=(1, 2, 4, 8, 8), num_res=2,
                  attn_res=(16,), num_classes=4, dropout=0.1, heads=4):
         super().__init__()
         self.num_classes = num_classes

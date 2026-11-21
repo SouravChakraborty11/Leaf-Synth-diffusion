@@ -20,10 +20,10 @@ def _extract(a, t, shape):
 
 
 class Diffusion:
-    def __init__(self, schedule="cosine", T=1000, device="cpu"):
+    def __init__(self, schedule="cosine", T=1000, device="cpu", cosine_s=0.008):
         self.schedule, self.T = schedule, T
         self.device = torch.device(device)
-        self.s = {k: v.to(self.device) for k, v in make_schedule(schedule, T).items()}
+        self.s = {k: v.to(self.device) for k, v in make_schedule(schedule, T, cosine_s).items()}
 
     # ---------------------------------------------------------------- training
     def q_sample(self, x0, t, noise):
@@ -142,5 +142,5 @@ def load_model(path, device="cpu") -> Bundle:
     model = build_model(cfg)
     model.load_state_dict({k: v.float() for k, v in ck["ema"].items()})
     model.to(device).eval()
-    diff = Diffusion(cfg["schedule"], cfg.get("T", 1000), device)
+    diff = Diffusion(cfg["schedule"], cfg.get("T", 1000), device, cfg.get("cosine_s", 0.008))
     return Bundle(model, diff, list(cfg["classes"]), cfg["img_size"], cfg)
