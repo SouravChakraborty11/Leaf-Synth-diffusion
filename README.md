@@ -84,11 +84,11 @@ python -m src.run_all --raw_data D:/datasets/plantvillage --preset standard
 
 One command runs everything and is **resumable** (re-run it after an interruption): dataset cache → train baseline and improved models → main evaluation → hyperparameter studies → downstream experiments → **report**.
 
-| Preset | Epochs (main / sweep) | Approx. time on an RTX 4060 laptop |
+| Preset | Epochs (main / sweep) | Rough time (estimate from ~60 s/epoch measured while the laptop was on battery; faster when plugged in) |
 |---|---|---|
-| `quick` | 30 / 10 | a few hours |
-| `standard` | 100 / 25 | roughly a day of wall-clock (run overnight) |
-| `full` | 200 / 40 | several days |
+| `quick` | 30 / 10 | ~3-5 h |
+| `standard` | 100 / 25 | ~10-15 h (run overnight) |
+| `full` | 200 / 40 | ~1-1.5 days |
 
 Hyperparameter studies (`src/sweep.py`, `src/downstream.py --grid`): DDIM steps (linear vs cosine), η, guidance scale, x̂₀ clipping, training length (snapshots), batch size/latency/memory, learning rate, EMA decay, network width, label-dropout rate, cosine offset *s*, and the downstream grid (real fraction × synthetic amount × guidance, synthetic-only).
 
