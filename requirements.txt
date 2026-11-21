@@ -1,0 +1,9 @@
+# --- Runtime / Streamlit app (CPU-only PyTorch keeps Streamlit Cloud builds small) ---
+--extra-index-url https://download.pytorch.org/whl/cpu
+streamlit>=1.50
+torch>=2.2
+numpy
+pandas
+plotly>=5.20
+pillow
+huggingface_hub>=0.23

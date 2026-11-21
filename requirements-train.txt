@@ -1,0 +1,10 @@
+# Extra packages for training / evaluation (on Colab, torch & torchvision are preinstalled)
+-r requirements.txt
+torchvision
+torchmetrics
+torch-fidelity
+scikit-learn
+matplotlib
+tqdm
+kaggle
+tabulate
