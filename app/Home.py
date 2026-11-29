@@ -17,14 +17,14 @@ with c1:
     st.subheader("Our fix")
     st.write(
         "We replace the linear noise schedule with the **cosine schedule** and the 1000-step "
-        "ancestral sampler with **DDIM** (25–50 steps, η = 1), keeping image quality while "
+        "ancestral sampler with **DDIM** (25–50 steps, η = 1), staying close in image quality while "
         "cutting generation time by an order of magnitude.")
 with c2:
     st.subheader("Agriculture use case")
     st.markdown(
         "- 🍅 Augment small datasets for **Healthy, Early blight, Late blight, Bacterial spot**\n"
         "- 📦 Export an *ImageFolder* dataset in one click (**Dataset Builder**)\n"
-        "- 📈 Improve classifier accuracy when real data is scarce (see **Benchmarks**)\n"
+        "- 📈 Test whether synthetic images help a classifier (see **Benchmarks**)\n"
         "- ⚡ Run on a laptop CPU / free cloud tier")
 
 st.subheader("Key results")

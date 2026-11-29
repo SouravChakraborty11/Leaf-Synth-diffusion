@@ -18,8 +18,8 @@ st.header("2 · The bottleneck: 1000 sequential steps")
 st.write("Every image needs $T=1000$ forward passes of the UNet, and they cannot be parallelised across "
          "time because each step depends on the previous output. Generation latency is therefore")
 st.latex(r"\text{latency}\approx T\cdot t_{\text{UNet}}")
-st.write("which is orders of magnitude slower than a GAN or VAE (one pass). Reducing $T$ naively with "
-         "the ancestral sampler destroys quality — we need a sampler designed for few steps.")
+st.write("which is orders of magnitude slower than a GAN or VAE (one pass). Using fewer steps "
+         "needs a sampling rule that works between non-adjacent steps.")
 
 st.header("3 · Fix A: cosine noise schedule")
 st.write("The linear schedule destroys information too quickly near the end of the chain (many "

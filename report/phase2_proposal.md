@@ -57,7 +57,9 @@ Because every step takes the previous step's output, the `T = 1000` evaluations 
 latency ≈ T · t_UNet(batch)
 ```
 
-For our ≈24 M-parameter UNet on a free Colab T4 or a CPU-only Streamlit host, this is seconds-to-minutes per image, which rules out interactive use and large-scale dataset synthesis. Simply running DDPM with fewer steps `S ≪ T` degrades quality, because the ancestral update assumes a *small* step `t → t−1` (it is derived from the one-step posterior `q(x_{t-1}|x_t, x_0)`).
+For our ≈24 M-parameter UNet on a free Colab T4 or a CPU-only Streamlit host, this is seconds-to-minutes per image, which rules out interactive use and large-scale dataset synthesis. The 1000-step update is written for adjacent steps `t → t−1`, so using `S ≪ T` steps needs an update that is valid between any two timesteps.
+
+> **Note added after the experiments:** the plan below uses deterministic DDIM (`η = 0`). In our tests it gave much worse images than `η = 1` (which behaves like DDPM on fewer steps), so the final model uses `η = 1`. See `LeafSynth_Report.pdf`.
 
 ## 3. Fix A — cosine noise schedule
 

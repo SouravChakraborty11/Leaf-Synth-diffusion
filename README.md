@@ -100,7 +100,7 @@ python -m src.report
 
 Hyperparameter studies (`src/sweep.py`, `src/downstream.py --grid`): DDIM steps (linear vs cosine), η, guidance scale, x̂₀ clipping, training length (snapshots), batch size/latency/memory, learning rate, EMA decay, network width, label-dropout rate, cosine offset *s*, and the downstream grid (real fraction × synthetic amount × guidance, synthetic-only).
 
-The report is written to `report/LeafSynth_Report.{md,html,pdf}` (regenerate any time with `python -m src.report`; every number and interpretation sentence is computed from `results/`). Run a single stage with e.g. `python -m src.run_all --stages sweep_train report`.
+The report is written to `report/LeafSynth_Report.{md,html,pdf}` (regenerate any time with `python -m src.report`; tables and numbers are read from `results/`, and the explanations were written for the committed results). Run a single stage with e.g. `python -m src.run_all --stages sweep_train report`.
 
 ## Train on Google Colab (free T4) — alternative
 
@@ -140,7 +140,7 @@ Environment variables: `LEAFSYNTH_HF_REPO` (Hub repo to download checkpoints fro
 
 > Measured on an RTX 4060 Laptop GPU (100 epochs per model, one seed). Tables are filled from `results/` by `python scripts/update_readme.py`. Full analysis: [`report/LeafSynth_Report.pdf`](report/LeafSynth_Report.pdf).
 
-**Headline:** DDIM with η = 1 and 50 steps is **20× faster** than DDPM-1000 for a modest FID cost (49.3 vs 45.1). Deterministic DDIM (η = 0), the original plan, was much worse (FID ≈ 118 with the cosine model), and the cosine schedule gave no consistent advantage over linear. Synthetic images made no measurable difference in the headline 10 %-real classifier test, but with only 2 % real data (119 images) adding them raised macro-F1 from 0.51 to 0.84.
+**Headline:** DDIM with η = 1 and 50 steps is **20× faster** than DDPM-1000 for a modest FID cost (49.3 vs 45.1). Deterministic DDIM (η = 0), the original plan, was much worse (FID ≈ 118 with the cosine model), and the cosine schedule gave no consistent advantage over linear. Synthetic images made no measurable difference in the headline 10 %-real classifier test, With only 2 % real data (119 images) macro-F1 rose from 0.51 to 0.84, but the image generator had been trained on **all** the training photos, so this overstates what synthetic data could do in a real shortage.
 
 ### Ablation: quality vs speed
 
@@ -207,6 +207,7 @@ git push -u origin main
 * 64×64 images from a single dataset (PlantVillage: lab-style backgrounds); the synthetic images are not a substitute for field data.
 * FID/KID are computed with ImageNet-Inception features on small sample counts; use them for relative comparison.
 * Downstream gains depend on the scarcity level and classifier; see `results/downstream.csv` for the exact setup.
+* The generator used for the downstream tests was trained on the full training split, including photos hidden from the low-data classifiers.
 
 ## References
 
