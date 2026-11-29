@@ -154,6 +154,7 @@ def main():
             sx, sy = take_per_class(*pool(w), K, n_syn)
             x, y = torch.cat([rx, sx]), torch.cat([ry, sy])
         r = multi_seed(x, y, tex, tey, K, a, dev)
+        done.add(key(kind, frac, n_syn, w))
         rows.append({"kind": kind, "real_frac": frac, "n_real": n_real, "synth_per_class": n_syn,
                      "n_synthetic": n_syn * K, "guidance": w, "seeds": a.seeds, **r})
         print(rows[-1], flush=True)

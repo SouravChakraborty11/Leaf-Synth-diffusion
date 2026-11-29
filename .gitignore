@@ -24,3 +24,4 @@ _prefix_backup/
 _verify/
 run*.log
 results/logs/
+results/metrics_partial.csv

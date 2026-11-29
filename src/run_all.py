@@ -12,6 +12,7 @@ Every stage is resumable: finished stages are skipped, training resumes from its
 Use --stages to run a subset, e.g. --stages report.
 """
 import argparse
+import os
 import subprocess
 import sys
 import time
@@ -38,7 +39,8 @@ def run(cmd, log):
     log.parent.mkdir(parents=True, exist_ok=True)
     with open(log, "a", encoding="utf-8") as lf:
         p = subprocess.Popen([sys.executable, "-u", "-m", *map(str, cmd)], stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+                             stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                             env={**os.environ, "PYTHONUTF8": "1"})
         for line in p.stdout:
             lf.write(line); lf.flush()
             if not line.startswith("\r"):
@@ -68,6 +70,7 @@ def main():
             P[k] = getattr(a, k)
     res, ck = Path(a.results_dir), Path(a.ckpt_dir)
     logs = res / "logs"
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     t0 = time.time()
     force = ["--force"] if a.force else []
     small = ["--base", "24", "--ch_mult", "1", "2", "--num_res", "1", "--attn_res", "8"] if a.preset == "smoke" else []

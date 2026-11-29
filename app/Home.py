@@ -17,7 +17,7 @@ with c1:
     st.subheader("Our fix")
     st.write(
         "We replace the linear noise schedule with the **cosine schedule** and the 1000-step "
-        "ancestral sampler with **DDIM** (25–50 deterministic steps), keeping image quality while "
+        "ancestral sampler with **DDIM** (25–50 steps, η = 1), keeping image quality while "
         "cutting generation time by an order of magnitude.")
 with c2:
     st.subheader("Agriculture use case")
@@ -32,7 +32,7 @@ s, ds = U.load_summary(), U.load_downstream()
 cols = st.columns(4)
 if s and "baseline" in s and "improved" in s:
     b, i = s["baseline"], s["improved"]
-    U.card(cols[0], f"{i['speedup_vs_baseline']:.1f}×", "Speed-up", "Cosine+DDIM-50 vs Linear+DDPM-1000")
+    U.card(cols[0], f"{i['speedup_vs_baseline']:.1f}×", "Speed-up", "Cosine+DDIM-50 (η=1) vs Linear+DDPM-1000")
     U.card(cols[1], f"{i['fid']:.1f}", "FID (improved)", f"baseline {b['fid']:.1f} · lower is better")
     U.card(cols[2], f"{i['latency_per_image_s']:.2f}s", "Latency / image", f"baseline {b['latency_per_image_s']:.2f}s")
     if ds is not None and len(ds) >= 2:
@@ -52,7 +52,7 @@ if imgs:
     cols = st.columns(2)
     for k, p in enumerate(imgs):
         cname = p.stem.replace("improved_", "").replace("_", " ").title()
-        cols[k % 2].image(str(p), caption=f"{cname} — synthetic (Cosine + DDIM-50)",
+        cols[k % 2].image(str(p), caption=f"{cname} — synthetic (Cosine + DDIM-50, η=1)",
                           width="stretch")
 else:
     st.caption("Sample images appear here after `python -m src.evaluate` has been run.")

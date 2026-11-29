@@ -48,4 +48,4 @@ st.write("$w=1$ is the plain conditional model; $w>1$ increases class fidelity a
 st.header("Baseline vs. improved")
 st.table({"": ["Noise schedule", "Sampler", "Network evaluations / image"],
           "Baseline": ["Linear (1e-4 → 0.02)", "DDPM ancestral", "1000"],
-          "Improved": ["Cosine (s = 0.008)", "DDIM", "10 – 100 (default 25)"]})
+          "Improved": ["Cosine (s = 0.008)", "DDIM (η = 1)", "10 – 100 (default 25)"]})

@@ -117,7 +117,7 @@ def stage_epochs(a):
             ep = torch.load(f, map_location="cpu", weights_only=False)["epoch"]
             for s in (50, 10):
                 print(f"  {name} epoch {ep} DDIM-{s}", flush=True)
-                r = _eval(meter, b, labels, K, "ddim", s, a.batch, a.seed)
+                r = _eval(meter, b, labels, K, "ddim", s, a.batch, a.seed, eta=1.0)
                 rows.append({"model": name, "schedule": b.config["schedule"], "epoch": ep, "steps": s, **r})
     _save(rows, p)
 
@@ -200,7 +200,7 @@ def stage_train(a):
         for s in (50, 10):
             for w in (gws if s == 50 else (1.0,)):
                 print(f"  eval {tag} DDIM-{s} w={w}", flush=True)
-                r = _eval(meter, b, labels, K, "ddim", s, a.batch, a.seed, guidance=w)
+                r = _eval(meter, b, labels, K, "ddim", s, a.batch, a.seed, guidance=w, eta=1.0)
                 done.append({"group": group, "tag": tag, **hp, "epochs": a.sweep_epochs, "params_M": params,
                              "train_time_s": train_time, "final_loss": float(loss.loss.iloc[-5:].mean()),
                              "sampler_steps": s, "guidance": w, **r})

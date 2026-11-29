@@ -17,13 +17,13 @@ with st.sidebar:
     sampler = st.radio("Sampler", ["DDIM", "DDPM"], horizontal=True)
     if sampler == "DDIM":
         steps = st.slider("Sampling steps", 5, 250, 25)
-        eta = st.slider("η (0 = deterministic)", 0.0, 1.0, 0.0, 0.1)
+        eta = st.slider("η (1 = stochastic, best quality · 0 = deterministic)", 0.0, 1.0, 1.0, 0.1)
     else:
         steps, eta = 1000, 0.0
         st.caption("DDPM always uses all 1000 steps.")
         if U.ON_CPU:
             st.warning("DDPM with 1000 steps is very slow on CPU. Prefer DDIM.")
-    guidance = st.slider("Guidance scale (CFG)", 1.0, 6.0, 2.0, 0.5)
+    guidance = st.slider("Guidance scale (CFG)", 1.0, 6.0, 1.0, 0.5)
     seed = st.number_input("Seed", 0, 2**31 - 1, 0)
     go = st.button("Generate", type="primary", width="stretch")
 

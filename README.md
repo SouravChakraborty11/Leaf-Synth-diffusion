@@ -21,12 +21,12 @@ Plant-disease classifiers need many labelled leaf photos, but images of specific
 
 * **Problem:** DDPM generates an image with `T = 1000` *sequential* UNet evaluations → slow, unusable on cheap hardware.
 * **Fix A – cosine noise schedule** (Nichol & Dhariwal 2021): `ᾱ_t = f(t)/f(0)`, `f(t) = cos²((t/T+s)/(1+s)·π/2)`, `s = 0.008`. Even signal-to-noise decay → every timestep is informative.
-* **Fix B – DDIM sampling** (Song et al. 2021): reuse the trained network on a sub-sequence of 10–100 timesteps with a deterministic (η = 0) update, plus x̂₀ clipping and classifier-free guidance.
+* **Fix B – DDIM sampling** (Song et al. 2021): reuse the trained network on a sub-sequence of 10–100 timesteps with η = 1 (measured to be far better than deterministic η = 0 here), plus x̂₀ clipping and classifier-free guidance.
 
 | | Schedule | Sampler | Net evals / image |
 |---|---|---|---|
 | **Baseline** | linear (1e-4 → 0.02) | DDPM ancestral | 1000 |
-| **Improved** | cosine (s = 0.008) | DDIM | 25 / 50 |
+| **Improved** | cosine (s = 0.008) | DDIM (η = 1) | 25 / 50 |
 
 ## Architecture
 
@@ -84,11 +84,19 @@ python -m src.run_all --raw_data D:/datasets/plantvillage --preset standard
 
 One command runs everything and is **resumable** (re-run it after an interruption): dataset cache → train baseline and improved models → main evaluation → hyperparameter studies → downstream experiments → **report**.
 
-| Preset | Epochs (main / sweep) | Rough time (estimate from ~60 s/epoch measured while the laptop was on battery; faster when plugged in) |
+| Preset | Epochs (main / sweep) | Time on an RTX 4060 Laptop GPU, plugged in |
 |---|---|---|
-| `quick` | 30 / 10 | ~3-5 h |
-| `standard` | 100 / 25 | ~10-15 h (run overnight) |
-| `full` | 200 / 40 | ~1-1.5 days |
+| `quick` | 30 / 10 | shorter than `standard` (not timed) |
+| `standard` | 100 / 25 | roughly 4-5 h (estimated from the run below) |
+| `full` | 200 / 40 | considerably longer (not timed) |
+
+The committed results took about 4 h with 20-epoch sweeps, 2 classifier seeds and a smaller downstream grid:
+
+```bash
+python -m src.run_all --raw_data <PlantVillage folder> --preset standard --sweep_epochs 20 --ds_seeds 2     --stages data train evaluate sweep_sampler sweep_epochs sweep_latency sweep_train downstream
+python -m src.downstream --grid --seeds 2 --grid_synth 0 500 --grid_guidance 1.0 2.0
+python -m src.report
+```
 
 Hyperparameter studies (`src/sweep.py`, `src/downstream.py --grid`): DDIM steps (linear vs cosine), η, guidance scale, x̂₀ clipping, training length (snapshots), batch size/latency/memory, learning rate, EMA decay, network width, label-dropout rate, cosine offset *s*, and the downstream grid (real fraction × synthetic amount × guidance, synthetic-only).
 
@@ -130,12 +138,27 @@ Environment variables: `LEAFSYNTH_HF_REPO` (Hub repo to download checkpoints fro
 
 ## Results
 
-> Numbers below are filled in from `results/` after training (`python scripts/update_readme.py`). Until the notebook has been run, the tables are empty.
+> Measured on an RTX 4060 Laptop GPU (100 epochs per model, one seed). Tables are filled from `results/` by `python scripts/update_readme.py`. Full analysis: [`report/LeafSynth_Report.pdf`](report/LeafSynth_Report.pdf).
+
+**Headline:** DDIM with η = 1 and 50 steps is **20× faster** than DDPM-1000 for a modest FID cost (49.3 vs 45.1). Deterministic DDIM (η = 0), the original plan, was much worse (FID ≈ 118 with the cosine model), and the cosine schedule gave no consistent advantage over linear. Synthetic images made no measurable difference in the headline 10 %-real classifier test, but with only 2 % real data (119 images) adding them raised macro-F1 from 0.51 to 0.84.
 
 ### Ablation: quality vs speed
 
 <!-- METRICS:START -->
-*Not yet generated — run the Colab notebook.*
+| Config                 |   FID ↓ |   KID ↓ |   Latency / img (s) |   Single image (s) |   Total N=500 (s) |   Speed-up × |
+|:-----------------------|--------:|--------:|--------------------:|-------------------:|------------------:|-------------:|
+| Linear + DDPM-1000     |  45.15  |   0.013 |               1.066 |             18.393 |           532.998 |        1     |
+| Linear + DDIM-50       |  98.364 |   0.046 |               0.053 |              1.026 |            26.631 |       20.014 |
+| Cosine + DDPM-1000     |  51.452 |   0.016 |               1.067 |             19.689 |           533.376 |        0.999 |
+| Cosine + DDIM-100      | 118.644 |   0.064 |               0.106 |              1.894 |            53.227 |       10.014 |
+| Cosine + DDIM-50       | 118.188 |   0.063 |               0.053 |              0.95  |            26.653 |       19.998 |
+| Cosine + DDIM-25       | 118.624 |   0.061 |               0.027 |              0.505 |            13.333 |       39.975 |
+| Cosine + DDIM-10       | 138.553 |   0.075 |               0.011 |              0.188 |             5.343 |       99.764 |
+| Linear + DDIM-50 (η=1) |  49.892 |   0.018 |               0.053 |              0.997 |            26.685 |       19.974 |
+| Cosine + DDIM-50 (η=1) |  49.337 |   0.015 |               0.053 |              0.982 |            26.669 |       19.986 |
+| Cosine + DDIM-25 (η=1) |  56.881 |   0.024 |               0.027 |              0.611 |            13.338 |       39.961 |
+
+*Device: NVIDIA GeForce RTX 4060 Laptop GPU.*
 <!-- METRICS:END -->
 
 FID/KID are computed against the real held-out test images; latency = batched wall-clock time per image; speed-up = baseline total time ÷ row total time. With a small number of generated images FID is biased upward, so compare rows *relatively*.
@@ -148,10 +171,14 @@ FID/KID are computed against the real held-out test images; latency = batched wa
 ResNet18 trained on 10 % of the real training images vs. 10 % real + synthetic images from the improved model; evaluated on the real test set.
 
 <!-- DOWNSTREAM:START -->
-*Not yet generated — run the Colab notebook.*
+| Training set            |   # real |   # synthetic |   Test accuracy |   Macro-F1 |
+|:------------------------|---------:|--------------:|----------------:|-----------:|
+| Real 10% only           |      596 |             0 |          0.8997 |     0.8849 |
+| Real 10% + synthetic    |      596 |          2000 |          0.8937 |     0.8786 |
+| Real 100% (upper bound) |     5964 |             0 |          0.9872 |     0.9849 |
 <!-- DOWNSTREAM:END -->
 
-### Samples (top row: Linear + DDPM-1000, bottom row: Cosine + DDIM-50; same noise & label)
+### Samples (top row: Linear + DDPM-1000, bottom row: Cosine + DDIM-50, η = 1; same label and seed)
 
 ![Late blight](results/samples/compare_late_blight.png)
 

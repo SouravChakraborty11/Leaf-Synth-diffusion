@@ -44,7 +44,7 @@ if "cmp" in st.session_state:
         st.metric("Time", f"{b_t:.2f} s")
         U.show_grid(list(b_img), cols=min(2, len(b_img)), factor=4)
     with right:
-        st.subheader(f"Improved · Cosine + DDIM-{st_steps}")
+        st.subheader(f"Improved · Cosine + DDIM-{st_steps} (η = 1)")
         st.metric("Time", f"{i_t:.2f} s", delta=f"{(1 - i_t / b_t) * 100:.0f}% faster", delta_color="normal")
         U.show_grid(list(i_img), cols=min(2, len(i_img)), factor=4)
     st.success(f"⚡ Speed-up: **{b_t / i_t:.1f}×** faster with the improved model "

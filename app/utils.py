@@ -75,7 +75,7 @@ def class_names(bundle=None):
     return keys, [DISPLAY.get(k, k.replace("_", " ").title()) for k in keys]
 
 
-def generate_images(bundle, labels, sampler="ddim", steps=25, guidance=1.0, seed=0, eta=0.0,
+def generate_images(bundle, labels, sampler="ddim", steps=25, guidance=1.0, seed=0, eta=1.0,
                     progress=None):
     """-> (uint8 array N,H,W,3, seconds)."""
     g = torch.Generator(device=bundle.diffusion.device).manual_seed(int(seed))

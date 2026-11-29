@@ -8,6 +8,7 @@ samples/compare_<class>.png, samples/improved_<class>.png
 """
 import argparse
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -57,6 +58,25 @@ def generate(bundle, labels, sampler, steps, batch, seed, guidance, dev, eta=0.0
     return torch.cat(outs), time.perf_counter() - t0
 
 
+def plot_tradeoff(df, path):
+    """FID against latency; points are numbered and listed in a key so labels never overlap."""
+    fig, ax = plt.subplots(figsize=(9, 4.6))
+    for n, (_, r) in enumerate(df.iterrows(), 1):
+        col = GREY if r.schedule == "linear" else GREEN
+        mk = "s" if r.sampler == "ddpm" else ("^" if "η=1" in r.config else "o")
+        ax.scatter(r.latency_per_image_s, r.fid, c=col, marker=mk, s=190, zorder=3, edgecolors="black",
+                   linewidths=0.6, label=f"{n}. {r.config}")
+        ax.annotate(str(n), (r.latency_per_image_s, r.fid), fontsize=7, ha="center", va="center",
+                    color="white" if col == GREEN else "black", zorder=4, fontweight="bold")
+    ax.set_xscale("log"); ax.set_xlabel("Latency per image (s, log scale)")
+    ax.set_ylabel("FID (lower is better)")
+    ax.set_title("Speed vs. quality (grey = linear, green = cosine)")
+    ax.grid(alpha=0.3)
+    ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.5), fontsize=8, markerscale=0.6, frameon=False,
+              title="square: DDPM · circle: DDIM η=0\ntriangle: DDIM η=1", title_fontsize=7)
+    fig.tight_layout(); fig.savefig(path, dpi=150); plt.close(fig)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="data/tomato64.pt")
@@ -72,6 +92,7 @@ def main():
     ap.add_argument("--grid_per_class", type=int, default=8)
     ap.add_argument("--only", nargs="*", help="run only these labels (default: all)")
     a = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")      # row names contain a Greek eta
 
     from torchmetrics.image.fid import FrechetInceptionDistance
     from torchmetrics.image.kid import KernelInceptionDistance
@@ -124,6 +145,7 @@ def main():
                      "single_image_latency_s": sum(singles) / len(singles),
                      "total_time_s": total, "device": gpu})
         print(f"   FID={f:.2f} KID={km.item():.4f} per-img={total / a.n_images:.3f}s", flush=True)
+        pd.DataFrame(rows).to_csv(res / "metrics_partial.csv", index=False)      # survives a crash
 
     df = pd.DataFrame(rows)
     base_row = df[df.config == "Linear + DDPM-1000"]
@@ -137,8 +159,8 @@ def main():
 
     # ---- summary for the app's home page
     summary = {"device": gpu, "n_images": a.n_images}
-    for key, lab in (("baseline", "Linear + DDPM-1000"), ("improved", "Cosine + DDIM-50"),
-                     ("improved_fast", "Cosine + DDIM-25")):
+    for key, lab in (("baseline", "Linear + DDPM-1000"), ("improved", "Cosine + DDIM-50 (η=1)"),
+                     ("improved_fast", "Cosine + DDIM-25 (η=1)")):
         r = df[df.config == lab]
         if len(r):
             summary[key] = {k: (float(v) if isinstance(v, (int, float)) else v)
@@ -146,18 +168,7 @@ def main():
     (res / "summary.json").write_text(json.dumps(summary, indent=2))
 
     # ---- speed vs. quality plot
-    fig, ax = plt.subplots(figsize=(7, 4.5))
-    for _, r in df.iterrows():
-        col = GREY if r.schedule == "linear" else GREEN
-        mk = "s" if r.sampler == "ddpm" else "o"
-        ax.scatter(r.latency_per_image_s, r.fid, c=col, marker=mk, s=70, zorder=3)
-        ax.annotate(r.config, (r.latency_per_image_s, r.fid), fontsize=7,
-                    xytext=(5, 5), textcoords="offset points")
-    ax.set_xscale("log"); ax.set_xlabel("Latency per image (s, log scale)")
-    ax.set_ylabel("FID (lower is better)")
-    ax.set_title("Speed vs. quality (grey = linear, green = cosine)")
-    ax.grid(alpha=0.3); fig.tight_layout()
-    fig.savefig(res / "speed_vs_quality.png", dpi=150); plt.close(fig)
+    plot_tradeoff(df, res / "speed_vs_quality.png")
 
     # ---- training loss curves
     fig, ax = plt.subplots(figsize=(7, 4))
@@ -172,7 +183,7 @@ def main():
 
     # ---- sample grids per class (same labels + same seed => same starting noise)
     k = a.grid_per_class
-    lb, li = "Linear + DDPM-1000", "Cosine + DDIM-50"
+    lb, li = "Linear + DDPM-1000", "Cosine + DDIM-50 (η=1)"
     for ci, cname in enumerate(classes):
         idx = (labels == ci).nonzero().squeeze(1)[:k]
         if li in gens:

@@ -94,13 +94,14 @@ class Report:
                "class-conditional UNet diffusion model from scratch in PyTorch to synthesise 64×64 tomato-leaf "
                "disease images (Healthy, Early blight, Late blight, Bacterial spot; PlantVillage) and "
                "accelerate sampling with a cosine noise schedule and DDIM sub-sequence sampling. ")
-        if m is not None and {"Linear + DDPM-1000", "Cosine + DDIM-50"} <= set(m.config):
+        if m is not None and {"Linear + DDPM-1000", "Cosine + DDIM-50 (η=1)"} <= set(m.config):
             b = m[m.config == "Linear + DDPM-1000"].iloc[0]
-            i = m[m.config == "Cosine + DDIM-50"].iloc[0]
+            i = m[m.config == "Cosine + DDIM-50 (η=1)"].iloc[0]
             txt += (f"Against the baseline (linear schedule, DDPM-1000; FID {b.fid:.1f}), the improved model "
-                    f"(cosine schedule, DDIM-50; FID {i.fid:.1f}) generates images "
+                    f"(cosine schedule, DDIM-50 with η=1; FID {i.fid:.1f}) generates images "
                     f"**{i.speedup_vs_baseline:.1f}× faster** ({b.latency_per_image_s:.2f}s → "
-                    f"{i.latency_per_image_s:.2f}s per image). ")
+                    f"{i.latency_per_image_s:.2f}s per image), with FID "
+                    f"{abs(i.fid - b.fid) / b.fid * 100:.1f} % {'above' if i.fid > b.fid else 'below'} the baseline's. ")
         txt += ("We further study how quality and speed change with the number of sampling steps, DDIM η, "
                 "guidance scale, x̂₀ clipping, training length, learning rate, EMA decay, network width, "
                 "label-dropout rate and the cosine offset, and test the practical value of the synthetic "
@@ -109,7 +110,46 @@ class Report:
         if best is not None:
             txt += (f" The best accelerated configuration measured was **{best.config}** (FID {best.fid:.1f}, "
                     f"{best.speedup_vs_baseline:.1f}× faster).")
-        self.add(txt + "\n")
+        txt += " " + self.downstream_summary(); self.add(txt + "\n")
+
+    @staticmethod
+    def plan_vs_outcome(m):
+        """Compare what the proposal expected (cosine + deterministic DDIM) with what was measured."""
+        if m is None:
+            return ""
+        f = m.set_index("config").fid
+        out = ""
+        if {"Cosine + DDIM-50", "Cosine + DDIM-50 (η=1)"} <= set(f.index):
+            a0, a1 = f["Cosine + DDIM-50"], f["Cosine + DDIM-50 (η=1)"]
+            if a1 < a0:
+                out += (f"The proposal planned deterministic DDIM (η=0); measured at 50 steps it gave FID {a0:.1f}, "
+                        f"against {a1:.1f} with η=1, so the stochastic setting is adopted for the improved model. ")
+        pairs = [("DDPM-1000", "DDPM-1000"), ("DDIM-50", "DDIM-50"), ("DDIM-50 (η=1)", "DDIM-50 (η=1)")]
+        d = [(n, f[f"Cosine + {n}"] - f[f"Linear + {n}"]) for n, _ in pairs
+             if {f"Cosine + {n}", f"Linear + {n}"} <= set(f.index)]
+        if d:
+            out += ("Cosine minus linear FID at matched samplers: "
+                    + ", ".join(f"{n} {v:+.1f}" for n, v in d) + " (negative favours cosine)"
+                    + ("; the cosine schedule gave no consistent advantage in these runs. "
+                       if sum(v < -2 for _, v in d) < len(d) else "; the cosine schedule was better in each case. "))
+        return out
+
+    def downstream_summary(self):
+        g = self.csv("sweeps/downstream_grid.csv")
+        if g is None:
+            return ""
+        q = g[g.kind == "real+synth"]
+        low = q[q.real_frac == q.real_frac.min()]
+        z, o = low[low.synth_per_class == 0], low[low.synth_per_class > 0]
+        if not (len(z) and len(o)):
+            return ""
+        z, o = z.iloc[0], o.loc[o.macro_f1.idxmax()]
+        txt = (f"In the downstream test, synthetic images changed macro-F1 from {z.macro_f1:.2f} to {o.macro_f1:.2f} "
+               f"when only {z.real_frac:.0%} of the real training data ({int(z.n_real)} images) was available")
+        d = self.csv("downstream.csv")
+        if d is not None and len(d) >= 2:
+            txt += (f", and from {d.macro_f1.iloc[0]:.3f} to {d.macro_f1.iloc[1]:.3f} at the pre-set 10 % level")
+        return txt + "."
 
     @staticmethod
     def best_accelerated(m):
@@ -207,8 +247,8 @@ class Report:
         self.add("$$\\bar\\alpha_t=\\frac{f(t)}{f(0)},\\quad f(t)=\\cos^2\\!\\Big(\\frac{t/T+s}{1+s}\\cdot\\frac\\pi2\\Big),\\quad "
                  "\\beta_t=1-\\frac{\\bar\\alpha_t}{\\bar\\alpha_{t-1}}\\;(\\le 0.999),\\quad s=0.008$$\n")
         self.add("The linear schedule drives the signal-to-noise ratio to ≈0 early, wasting the last part of the chain "
-                 "(Figure 1). The cosine schedule decays $\\bar\\alpha_t$ gradually, so each retained timestep carries "
-                 "useful denoising work.\n")
+                 "(Figure 1). The cosine schedule decays $\\bar\\alpha_t$ gradually, so each retained timestep was expected to carry "
+                 "useful denoising work (Section on results reports whether this held).\n")
         self.schedule_fig()
         self.add("### Fix B — DDIM sampling\n")
         self.add("Because $\\mathcal L$ depends only on the marginals $q(x_t|x_0)$, a family of non-Markovian reverse processes "
@@ -289,7 +329,8 @@ class Report:
                  "yellow) with both schedules. The cause was the GroupNorm helper: it chose 32 groups for 32-channel "
                  "layers, i.e. **one channel per group** (instance normalisation), including the layer just before "
                  "the output. That removes the mean of every channel, which carries colour information. A width "
-                 "study run with the faulty code pointed to it: FID was lower where each group held more channels. "
+                 "study run with the faulty code pointed to it: FID was lower where each group held more channels (that "
+                 "comparison also changes model size, so the direct test is the fixed run in the last row). "
                  "The fix requires at least 4 channels per group. All other results in this report were produced "
                  "**after** the fix.\n")
         self.add(self.table(v, {"FID": 1}) + "\n")
@@ -315,7 +356,7 @@ class Report:
         if p.exists():
             shutil.copy(p, self.fig_dir / "speed_vs_quality.png")
             self.add("![Speed vs quality](figures/speed_vs_quality.png)\n\n*Figure: FID against latency per image "
-                     "(log scale); grey = linear-trained, green = cosine-trained.*\n")
+                     "(log scale); grey = linear-trained, green = cosine-trained (η=1 points at 50 steps nearly coincide).*\n")
         for nm in ("baseline", "improved"):
             pass
         if (self.res / "loss_baseline.csv").exists() and (self.res / "loss_improved.csv").exists():
@@ -336,7 +377,7 @@ class Report:
             shutil.copy(p, self.fig_dir / p.name)
             cname = p.stem.replace("compare_", "")
             self.add(f"![{cname}](figures/{p.name})\n\n*{DISPLAY.get(cname, cname)} — top row: Linear + DDPM-1000, "
-                     "bottom row: Cosine + DDIM-50 (same noise and label).*\n")
+                     "bottom row: Cosine + DDIM-50, η=1 (same label and seed).*\n")
         # interpretations
         obs = []
         idx = m.set_index("config")
@@ -371,6 +412,9 @@ class Report:
             if n0 in idx.index and n1 in idx.index:
                 obs.append(f"**Sampler noise, {s_.lower()} model, 50 steps:** FID {idx.loc[n0].fid:.1f} with η=0 and "
                            f"{idx.loc[n1].fid:.1f} with η=1 at the same cost.")
+        verdict_ = self.plan_vs_outcome(m)
+        if verdict_:
+            obs.append("**Plan versus outcome.** " + verdict_)
         obs.append("The two models are separate training runs with one seed each, and FID uses only "
                    f"{int(m.n_images.iloc[0])} generated images (biased upward), so differences of a few percent "
                    "should not be over-interpreted.")
@@ -499,7 +543,7 @@ class Report:
                 q = d[(d.model == nm) & (d.steps == s)].sort_values("epoch")
                 ax.plot(q.epoch, q.fid, "o-", c=col, label=nm)
             ax.set_xlabel("training epoch"); ax.set_ylabel("FID ↓"); ax.set_title(f"DDIM-{s}"); ax.legend()
-        self.fig("b_epochs", fig, "FID of EMA checkpoints during training (DDIM-50 and DDIM-10)")
+        self.fig("b_epochs", fig, "FID of EMA checkpoints during training (DDIM-50 and DDIM-10, η=1)")
         piv = d[d.steps == 50].pivot(index="epoch", columns="model", values="fid").reset_index()
         self.add(self.table(piv.rename(columns={"baseline": "FID linear (DDIM-50)", "improved": "FID cosine (DDIM-50)"})) + "\n")
         obs = []
@@ -507,9 +551,17 @@ class Report:
             q = d[d.steps == s]
             for nm in ("baseline", "improved"):
                 r = q[q.model == nm].sort_values("epoch")
+                last, prev = r.fid.iloc[-1], r.fid.iloc[-2] if len(r) > 1 else r.fid.iloc[0]
+                if last > r.fid.min() * 1.02:
+                    state = f"best at epoch {int(r.loc[r.fid.idxmin()].epoch)}"
+                elif prev - last < 0.02 * prev:
+                    state = (f"levelled off (less than 2 % change since epoch "
+                             f"{int(r.epoch.iloc[-2]) if len(r) > 1 else int(r.epoch.iloc[0])})")
+                else:
+                    state = "still improving at the last checkpoint"
                 obs.append(f"DDIM-{s}, {nm}: FID {r.fid.iloc[0]:.1f} at epoch {int(r.epoch.iloc[0])} → "
                            f"{r.fid.iloc[-1]:.1f} at epoch {int(r.epoch.iloc[-1])}; "
-                           f"{'still improving at the last checkpoint' if r.fid.iloc[-1] <= r.fid.min() * 1.02 else 'best at epoch ' + str(int(r.loc[r.fid.idxmin()].epoch))}.")
+                           f"{state}.")
         self.bullets(obs)
 
     def latency_section(self):
@@ -529,7 +581,8 @@ class Report:
         self.fig("c_latency", fig, "Per-image latency and throughput vs batch size")
         piv = d.pivot(index="cfg", columns="batch", values="latency_per_image_s").reset_index()
         piv.columns = [str(c) if c == "cfg" else f"bs={c}" for c in piv.columns]
-        self.add(self.table(piv.rename(columns={"cfg": "Config"})) + "\n")
+        self.add(self.table(piv.rename(columns={"cfg": "Config"})).replace(" nan ", "   – ")
+                 + "\n\n*Seconds per image; – = not measured.*\n")
         obs = []
         for c in ("DDIM-25", "DDIM-50"):
             q = d[d.cfg == c].set_index("batch")
@@ -554,7 +607,7 @@ class Report:
         self.add(f"Every configuration below is a **separate training run of {ep} epochs** (shorter than the main runs) "
                  "from the same seed and data; one hyperparameter is changed at a time relative to the reference "
                  "(cosine schedule, lr 2e-4, EMA 0.999, base width 32, label dropout 0.1, cosine s = 0.008). "
-                 "Models are scored with DDIM-50 (η=0, w=1) and DDIM-10. "
+                 "Models are scored with DDIM-50 (η=1, w=1) and DDIM-10. "
                  "Absolute FIDs are therefore *not comparable* with the main results — only the trends are.\n")
         ref = d[(d.tag == "ref_cosine") & (d.sampler_steps == 50) & (d.guidance == 1.0)]
         groups = [("schedule", "schedule"), ("lr", "lr"), ("ema", "ema"), ("width", "base"),
@@ -578,7 +631,7 @@ class Report:
                                 columns="sampler_steps", values="fid").reset_index().sort_values(col)
             piv = piv.rename(columns={50: "FID DDIM-50", 10: "FID DDIM-10", col: titles[grp], "params_M": "Params (M)",
                                       "final_loss": "Final loss", "train_time_s": "Train time (s)", "tag": "Run"})
-            self.add(f"\n**{titles[grp]}**\n\n" + self.table(piv, {"Params (M)": 1, "Final loss": 4, "Train time (s)": 0}) + "\n")
+            self.add(f"\n**{titles[grp]}**\n\n" + self.table(piv, {"Params (M)": 1, "Final loss": 4, "Train time (s)": 0, "Learning rate": 4, "EMA decay": 4}) + "\n")
         obs = []
         if len(ref):
             r = ref.fid.iloc[0]
@@ -599,6 +652,9 @@ class Report:
             if len(lin) and len(cos):
                 obs.append(f"With only 10 sampling steps the equal-budget linear model scores FID {lin.fid.iloc[0]:.1f} vs "
                            f"{cos.fid.iloc[0]:.1f} for cosine.")
+        obs.append("Each configuration is a single run scored on 300 images: gaps of only a few FID points "
+                   "(for example between neighbouring EMA, label-dropout or cosine-offset values) should be read as "
+                   "ties.")
         e = d[(d.group == "ema") & (d.sampler_steps == 50) & (d.guidance == 1.0) & (d.ema > 0.999)]
         if len(e) and len(ref) and np.isclose(e.fid, ref.fid.iloc[0], atol=0.05).all():
             obs.append("EMA decay above the reference gave an identical result: the warm-up rule "
@@ -617,6 +673,13 @@ class Report:
             self.fig("d7_pu_guidance", fig, "Guidance response for models trained with different label-dropout rates")
             z = q[q.p_uncond == 0.0]
             obs = []
+            rg = q[q.tag == "ref_cosine"].sort_values("guidance")
+            if len(rg) > 1:
+                f1, fw = rg.fid.iloc[0], rg.fid.iloc[-1]
+                obs.append(f"Reference model (p=0.1), η=1: FID {f1:.1f} at w=1 → {fw:.1f} at w={rg.guidance.iloc[-1]:g}, so "
+                           f"extra guidance {'worsens' if fw > f1 else 'improves'} FID under this sampler"
+                           + (" (study A3, run with η=0, showed the opposite trend: the effect of guidance depends on "
+                              "the sampler)." if fw > f1 else "."))
             if len(z):
                 obs.append("A model trained without label dropout (p=0) has never seen the null label; "
                            f"guidance w>1 is {'harmful' if z.sort_values('guidance').fid.iloc[-1] > z.sort_values('guidance').fid.iloc[0] else 'not harmful'} "
@@ -624,6 +687,20 @@ class Report:
                            f"{z.sort_values('guidance').fid.iloc[-1]:.1f} at w={z.guidance.max():g})"
                            + ("; label dropout is needed for classifier-free guidance." if z.sort_values('guidance').fid.iloc[-1] > z.sort_values('guidance').fid.iloc[0] else "."))
             self.bullets(obs)
+
+    @staticmethod
+    def gap_sentence(d):
+        if len(d) <= 2:
+            return ""
+        a_, b_, top = d.iloc[0], d.iloc[1], d.iloc[2]
+        delta, noise = b_.accuracy - a_.accuracy, 2 * max(a_.accuracy_std, b_.accuracy_std)
+        txt = f"The 100 % real upper bound reaches {top.accuracy:.3f} accuracy. "
+        if abs(delta) <= noise:
+            return txt + ("The accuracy difference from adding synthetic data is within the seed-to-seed spread, "
+                          "so no measurable effect was found in this setting.")
+        if delta > 0:
+            return txt + f"The synthetic data closes {delta / max(top.accuracy - a_.accuracy, 1e-9) * 100:.0f} % of the gap."
+        return txt + "Adding synthetic data **lowered** test accuracy in this setting."
 
     def downstream_section(self):
         self.h("Downstream utility — synthetic data for a data-scarce classifier")
@@ -641,17 +718,13 @@ class Report:
                 self.bullets([f"Adding {int(b_.n_synthetic)} synthetic images changes test accuracy "
                               f"{a_.accuracy:.3f} → {b_.accuracy:.3f} ({(b_.accuracy - a_.accuracy) * 100:+.1f} pts) and macro-F1 "
                               f"{a_.macro_f1:.3f} → {b_.macro_f1:.3f} ({(b_.macro_f1 - a_.macro_f1) * 100:+.1f} pts).",
-                              ("" if len(d) <= 2 else
-                               f"The 100 % real upper bound reaches {d.iloc[2].accuracy:.3f} accuracy; "
-                               + (f"the synthetic data closes "
-                                  f"{(b_.accuracy - a_.accuracy) / max(d.iloc[2].accuracy - a_.accuracy, 1e-9) * 100:.0f} "
-                                  "% of the gap." if b_.accuracy > a_.accuracy else
-                                  "adding synthetic data did **not** help in this setting; test accuracy fell."))])
+                              self.gap_sentence(d)])
         else:
             self.missing("The headline downstream run", "python -m src.downstream")
         g = self.csv("sweeps/downstream_grid.csv")
         if g is None:
             self.missing("The downstream grid", "python -m src.downstream --grid"); return
+        g = g.drop_duplicates(subset=["kind", "real_frac", "synth_per_class", "guidance"], keep="first")
         self.add("### Grid: real fraction × amount of synthetic data\n")
         main = g[g.kind == "real+synth"]
         wmain = main[main.synth_per_class > 0].guidance.mode().iloc[0]
@@ -674,15 +747,19 @@ class Report:
             best = q.loc[q.macro_f1.idxmax()]
             obs.append(f"{frac:.0%} real ({int(q.n_real.iloc[0])} images): macro-F1 {base:.3f} → best {best.macro_f1:.3f} "
                        f"(+{int(best.synth_per_class)}/class, {(best.macro_f1 - base) * 100:+.1f} pts).")
-        helped, hurt = [], []
+        helped, hurt, flat = [], [], []
         for frac in sorted(grid.real_frac.unique()):
             q = grid[grid.real_frac == frac]
-            if len(q[q.synth_per_class > 0]) == 0:
+            syn = q[q.synth_per_class > 0]
+            if len(syn) == 0:
                 continue
-            delta = q[q.synth_per_class > 0].macro_f1.max() - q[q.synth_per_class == 0].macro_f1.iloc[0]
-            (helped if delta > 0 else hurt).append(f"{frac:.0%}")
-        obs.append("Synthetic data improved macro-F1 at real fraction(s): " + (", ".join(helped) or "none")
-                   + "; it did not improve it at: " + (", ".join(hurt) or "none") + ".")
+            base, best = q[q.synth_per_class == 0].iloc[0], syn.loc[syn.macro_f1.idxmax()]
+            delta, noise = best.macro_f1 - base.macro_f1, 2 * max(base.macro_f1_std, best.macro_f1_std)
+            (flat if abs(delta) <= noise else helped if delta > 0 else hurt).append(f"{frac:.0%}")
+        obs.append("Judged against twice the seed-to-seed standard deviation, synthetic data **improved** macro-F1 at "
+                   "real fraction(s): " + (", ".join(helped) or "none") + "; **lowered** it at: "
+                   + (", ".join(hurt) or "none") + "; made **no measurable difference** at: " + (", ".join(flat) or "none")
+                   + f" (only {int(grid.seeds.min())} classifier seeds, so this threshold is rough).")
         self.bullets(obs)
         gw = main[(main.real_frac == 0.10) & (main.synth_per_class == main.synth_per_class.max())].sort_values("guidance")
         if len(gw) > 1:
@@ -702,6 +779,52 @@ class Report:
             if len(ro):
                 self.bullets([f"Best synthetic-only model: accuracy {so.accuracy.max():.3f} vs {ro.accuracy.iloc[0]:.3f} for the "
                               f"100 % real upper bound — the gap shows how far synthetic images are from replacing real data."])
+
+    def hypotheses(self):
+        m, d = self.csv("metrics.csv"), self.csv("downstream.csv")
+        if m is None:
+            return
+        i = m.set_index("config")
+        need = {"Linear + DDPM-1000", "Linear + DDIM-50 (η=1)", "Cosine + DDIM-50", "Cosine + DDIM-50 (η=1)",
+                "Cosine + DDPM-1000", "Linear + DDIM-50"}
+        if not need <= set(i.index):
+            return
+        b, c0, c1 = i.loc["Linear + DDPM-1000"], i.loc["Cosine + DDIM-50"], i.loc["Cosine + DDIM-50 (η=1)"]
+        rows = [("H1: DDIM-S is about T/S times faster", "Supported",
+                 f"DDIM-50 measured {c1.speedup_vs_baseline:.1f}× (ideal 20×)"),
+                ("H2: Cosine + DDIM-50 is no worse than the baseline", "Not supported",
+                 f"FID {c0.fid:.1f} (η=0) and {c1.fid:.1f} (η=1) vs {b.fid:.1f}")
+                if min(c0.fid, c1.fid) > b.fid * 1.02 else
+                ("H2: Cosine + DDIM-50 is no worse than the baseline", "Supported (η=1)",
+                 f"FID {c1.fid:.1f} vs {b.fid:.1f}")]
+        diffs = [i.loc[f"Cosine + {n}"].fid - i.loc[f"Linear + {n}"].fid
+                 for n in ("DDIM-50", "DDIM-50 (η=1)")]
+        verdict = ("Supported" if all(v < -0.02 * b.fid for v in diffs) else
+                   "Not supported" if all(v > -0.02 * b.fid for v in diffs) else "Mixed")
+        rows.append(("H3: at few steps the cosine model beats the linear model", verdict,
+                     f"cosine − linear FID at 50 steps: {diffs[0]:+.1f} (η=0), {diffs[1]:+.1f} (η=1), main models at "
+                     "100 epochs; cosine was ahead after shorter training (studies B and D)"))
+        if d is not None and len(d) >= 2:
+            a_, s_ = d.iloc[0], d.iloc[1]
+            delta, noise = s_.macro_f1 - a_.macro_f1, 2 * max(a_.macro_f1_std, s_.macro_f1_std)
+            rows.append(("H4: 10 % real + synthetic beats 10 % real",
+                         "Supported" if delta > noise else "Not supported",
+                         f"macro-F1 {a_.macro_f1:.3f} → {s_.macro_f1:.3f}"))
+        g = self.csv("sweeps/downstream_grid.csv")
+        if g is not None:
+            q = g[(g.kind == "real+synth") & (g.real_frac == g[g.kind == "real+synth"].real_frac.min())]
+            q0, q1 = q[q.synth_per_class == 0], q[q.synth_per_class > 0]
+            if len(q0) and len(q1):
+                z, o = q0.iloc[0], q1.loc[q1.macro_f1.idxmax()]
+                rows.append((f"H4 at a scarcer setting ({z.real_frac:.0%} real, from the grid; not the pre-set test)",
+                             "Supported" if o.macro_f1 - z.macro_f1 > 2 * max(z.macro_f1_std, o.macro_f1_std)
+                             else "Not supported", f"macro-F1 {z.macro_f1:.3f} → {o.macro_f1:.3f}"))
+        self.h("Outcome of the proposal's hypotheses")
+        self.add(pd.DataFrame(rows, columns=["Hypothesis", "Outcome", "Evidence"]).to_markdown(index=False) + "\n")
+        self.add("Why deterministic sampling lagged so far behind stochastic sampling here was not isolated. One "
+                 "plausible explanation is that the small, briefly trained network makes systematic prediction "
+                 "errors that a deterministic trajectory accumulates and that injected noise partly corrects; "
+                 "testing it would need longer training.\n")
 
     def discussion(self):
         self.h("Discussion, limitations and threats to validity")
@@ -730,11 +853,13 @@ class Report:
         m = self.csv("metrics.csv")
         txt = ("We implemented a class-conditional diffusion model from scratch, identified sequential 1000-step "
                "sampling as its key limitation, and addressed it with a cosine noise schedule and DDIM sampling. ")
-        if m is not None and {"Linear + DDPM-1000", "Cosine + DDIM-25", "Cosine + DDIM-50"} <= set(m.config):
+        if m is not None and {"Linear + DDPM-1000", "Cosine + DDIM-25 (η=1)", "Cosine + DDIM-50 (η=1)"} <= set(m.config):
             i = m.set_index("config")
-            b, c50, c25 = i.loc["Linear + DDPM-1000"], i.loc["Cosine + DDIM-50"], i.loc["Cosine + DDIM-25"]
-            txt += (f"Cosine + DDIM-50 is {c50.speedup_vs_baseline:.1f}× and Cosine + DDIM-25 is {c25.speedup_vs_baseline:.1f}× "
+            b = i.loc["Linear + DDPM-1000"]
+            c50, c25 = i.loc["Cosine + DDIM-50 (η=1)"], i.loc["Cosine + DDIM-25 (η=1)"]
+            txt += (f"With η=1, Cosine + DDIM-50 is {c50.speedup_vs_baseline:.1f}× and Cosine + DDIM-25 is {c25.speedup_vs_baseline:.1f}× "
                     f"faster than the baseline, at FID {c50.fid:.1f} / {c25.fid:.1f} versus {b.fid:.1f}. ")
+        txt += self.plan_vs_outcome(m)
         best = self.best_accelerated(m)
         if best is not None and "Linear + DDPM-1000" in set(m.config):
             bf = m[m.config == "Linear + DDPM-1000"].fid.iloc[0]
@@ -746,6 +871,7 @@ class Report:
                 "hyperparameters move the speed–quality trade-off, and the downstream experiment tests whether the "
                 "synthetic images are useful in practice. The accompanying LeafSynth web app exposes the generator, a live "
                 "baseline-vs-improved comparison, the benchmarks, and a dataset builder.\n")
+        txt += self.downstream_summary()
         self.add(txt)
         self.add("\n**Future work:** more training seeds and larger generated sets for tighter confidence intervals; "
                  "higher resolution / latent diffusion; distilled few-step samplers; evaluating with a plant-specific "
@@ -767,7 +893,7 @@ class Report:
         self.title(); self.abstract(); self.intro(); self.phase1(); self.method()
         self.dataset(); self.model_and_setup(); self.debugging(); self.main_results(); self.sampler_sections()
         self.epochs_section(); self.latency_section(); self.train_sweep_section()
-        self.downstream_section(); self.discussion(); self.conclusion()
+        self.downstream_section(); self.hypotheses(); self.discussion(); self.conclusion()
         md = "\n".join(self.md)
         (self.out / "LeafSynth_Report.md").write_text(md, encoding="utf-8")
         self.to_html(md)
@@ -817,7 +943,7 @@ def to_pdf(html_path, pdf_path):
     if not chrome:
         print("Chrome/Edge not found: open the HTML and use Print -> Save as PDF"); return False
     r = subprocess.run([chrome, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
-                        "--virtual-time-budget=20000", f"--print-to-pdf={pdf_path}", Path(html_path).resolve().as_uri()],
+                        "--virtual-time-budget=20000", f"--print-to-pdf={Path(pdf_path).resolve()}", Path(html_path).resolve().as_uri()],
                        capture_output=True, text=True, timeout=180)
     return Path(pdf_path).exists()
 
