@@ -1,0 +1,5 @@
+"Run (25 epochs, cosine, DDIM-50, eta=0, N=300)",Min. channels per group,FID
+"Faulty code, width 32",1,256.0194091796875
+"Faulty code, width 24",3,217.18348693847656
+"Faulty code, width 40",5,163.08995056152344
+"Fixed code, width 32",4,186.44485473632812

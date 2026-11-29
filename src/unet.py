@@ -14,8 +14,13 @@ import torch.nn.functional as F
 
 
 def _groups(ch: int) -> int:
+    """GroupNorm group count with at least 4 channels per group.
+
+    One channel per group is instance normalisation, which removes each channel's mean and
+    caused severe colour shifts in generated images.
+    """
     for g in (32, 16, 8, 4, 2, 1):
-        if ch % g == 0:
+        if ch % g == 0 and ch // g >= 4:
             return g
     return 1
 

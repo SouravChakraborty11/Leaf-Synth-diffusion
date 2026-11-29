@@ -23,7 +23,7 @@ from .diffusion import load_model, to_uint8
 
 GREEN, DARK, GREY = "#2e7d32", "#1b5e20", "#9e9e9e"
 
-# (label, checkpoint name, sampler, steps)
+# (label, checkpoint name, sampler, steps[, eta])   eta defaults to 0 (deterministic DDIM)
 ABLATION = [
     ("Linear + DDPM-1000", "baseline", "ddpm", 1000),
     ("Linear + DDIM-50", "baseline", "ddim", 50),
@@ -32,6 +32,9 @@ ABLATION = [
     ("Cosine + DDIM-50", "improved", "ddim", 50),
     ("Cosine + DDIM-25", "improved", "ddim", 25),
     ("Cosine + DDIM-10", "improved", "ddim", 10),
+    ("Linear + DDIM-50 (η=1)", "baseline", "ddim", 50, 1.0),
+    ("Cosine + DDIM-50 (η=1)", "improved", "ddim", 50, 1.0),
+    ("Cosine + DDIM-25 (η=1)", "improved", "ddim", 25, 1.0),
 ]
 
 
@@ -40,7 +43,7 @@ def sync(dev):
         torch.cuda.synchronize()
 
 
-def generate(bundle, labels, sampler, steps, batch, seed, guidance, dev):
+def generate(bundle, labels, sampler, steps, batch, seed, guidance, dev, eta=0.0):
     """Generate images for `labels` in batches; returns (uint8 images, wall time in s)."""
     g = torch.Generator(device=dev).manual_seed(seed)
     outs = []
@@ -48,7 +51,7 @@ def generate(bundle, labels, sampler, steps, batch, seed, guidance, dev):
     for i in range(0, len(labels), batch):
         y = labels[i:i + batch].to(dev)
         x = bundle.diffusion.sample(bundle.model, y, bundle.img_size, sampler, steps,
-                                    guidance=guidance, generator=g)
+                                    eta=eta, guidance=guidance, generator=g)
         outs.append(to_uint8(x).cpu())
     sync(dev)
     return torch.cat(outs), time.perf_counter() - t0
@@ -96,15 +99,16 @@ def main():
         generate(b, labels[:2], "ddim", 2, 2, 0, a.guidance, dev)
 
     rows, gens = [], {}
-    for label, ck, sampler, steps in ABLATION:
+    for label, ck, sampler, steps, *rest in ABLATION:
+        eta = rest[0] if rest else 0.0
         if a.only and label not in a.only:
             continue
         b = bundles[ck]
         print(f"== {label}", flush=True)
-        imgs, total = generate(b, labels, sampler, steps, a.batch, a.seed, a.guidance, dev)
+        imgs, total = generate(b, labels, sampler, steps, a.batch, a.seed, a.guidance, dev, eta)
         singles = []
         for r in range(a.single_repeats):
-            _, ts = generate(b, labels[:1], sampler, steps, 1, a.seed + r, a.guidance, dev)
+            _, ts = generate(b, labels[:1], sampler, steps, 1, a.seed + r, a.guidance, dev, eta)
             singles.append(ts)
         gens[label] = imgs
         fid.reset(); kid.reset()
@@ -114,7 +118,7 @@ def main():
         f = fid.compute().item()
         km, ks = kid.compute()
         rows.append({"config": label, "schedule": b.config["schedule"], "sampler": sampler,
-                     "steps": steps, "n_images": a.n_images, "guidance": a.guidance,
+                     "steps": steps, "eta": 1.0 if sampler == "ddpm" else eta, "n_images": a.n_images, "guidance": a.guidance,
                      "fid": f, "kid_mean": km.item(), "kid_std": ks.item(),
                      "latency_per_image_s": total / a.n_images,
                      "single_image_latency_s": sum(singles) / len(singles),
@@ -177,6 +181,16 @@ def main():
         if lb in gens and li in gens:
             rows_ = torch.cat([gens[lb][idx], gens[li][idx]]).float() / 255
             save_image(make_grid(rows_, nrow=k, padding=2), res / "samples" / f"compare_{cname}.png")
+    # real vs generated grid for visual inspection (rows: real, then one per configuration)
+    picks = [n for n in ("Linear + DDPM-1000", "Cosine + DDIM-50", "Cosine + DDIM-50 (η=1)") if n in gens]
+    if picks:
+        stack = []
+        for ci in range(n_cls):
+            stack.append(real[data["test_y"] == ci][:2])
+        top = torch.cat(stack)
+        idx = torch.cat([(labels == ci).nonzero().squeeze(1)[:2] for ci in range(n_cls)])
+        save_image(make_grid(torch.cat([top] + [gens[n][idx] for n in picks]).float() / 255, nrow=len(idx),
+                             padding=2), res / "samples" / "overview.png")
     print(f"results written to {res}")
 
 

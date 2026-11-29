@@ -59,8 +59,13 @@ def main():
     ap.add_argument("--size", type=int, default=64)
     ap.add_argument("--force", action="store_true", help="recompute finished sweep/eval stages")
     ap.add_argument("--fake", action="store_true", help="(smoke test) generate a fake dataset first")
+    ap.add_argument("--sweep_epochs", type=int, help="override the preset's epochs for the retraining sweeps")
+    ap.add_argument("--ds_seeds", type=int, help="override the preset's classifier seeds")
     a = ap.parse_args()
-    P = PRESETS[a.preset]
+    P = dict(PRESETS[a.preset])
+    for k in ("sweep_epochs", "ds_seeds"):
+        if getattr(a, k):
+            P[k] = getattr(a, k)
     res, ck = Path(a.results_dir), Path(a.ckpt_dir)
     logs = res / "logs"
     t0 = time.time()
@@ -102,7 +107,8 @@ def main():
         run([*ds, "--results_dir", a.results_dir], logs / "downstream.log")
     if "downstream_grid" in a.stages:
         run([*ds, "--results_dir", a.results_dir, "--grid", "--grid_fracs", *P["grid_fracs"],
-             "--grid_synth", *P["grid_synth"], "--grid_guidance", *P["grid_guid"]], logs / "downstream_grid.log")
+             "--grid_synth", *P["grid_synth"], "--grid_guidance", *P["grid_guid"], *force],
+            logs / "downstream_grid.log")
 
     if "report" in a.stages:
         run(["src.report", "--results_dir", a.results_dir, "--data", a.data, "--ckpt_dir", a.ckpt_dir,

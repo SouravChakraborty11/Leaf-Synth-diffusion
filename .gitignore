@@ -20,3 +20,7 @@ kaggle.json
 .DS_Store
 .vscode/
 .idea/
+_prefix_backup/
+_verify/
+run*.log
+results/logs/
