@@ -128,7 +128,7 @@ speed-up ≈ T / S      (e.g. 1000 / 50 = 20×,  1000 / 25 = 40×)
 * The last step maps to `ᾱ_prev = 1`, so the final output equals `x̂_0`.
 * **Guidance** is applied to `ε` before the update, so DDIM and CFG compose freely (2 UNet passes per step when `w ≠ 1`).
 
-## 5. Why the two fixes are combined
+## 5. Why the two fixes are combined (expectation before the experiments)
 
 | | Linear schedule | Cosine schedule |
 |---|---|---|

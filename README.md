@@ -12,8 +12,8 @@ Plant-disease classifiers need many labelled leaf photos, but images of specific
 
 | Phase | Deliverable | Where |
 |---|---|---|
-| 1 | Comparative study: Transformer vs GAN vs VAE vs Diffusion | [`report/phase1_comparative_study.md`](report/phase1_comparative_study.md) |
-| 2 | Chosen limitation (1000-step sampling) and fix (cosine schedule + DDIM) with full maths | [`report/phase2_proposal.md`](report/phase2_proposal.md) |
+| 1 | Comparative study: Transformer vs GAN vs VAE vs Diffusion | [Word](report/Phase1_Comparative_Study.docx) · [`markdown`](report/phase1_comparative_study.md) |
+| 2 | Chosen limitation (1000-step sampling) and fix (cosine schedule + DDIM) with full maths | [Word](report/Phase2_Proposal.docx) · [`markdown`](report/phase2_proposal.md) |
 | 3 | Baseline vs improved model: FID, KID, latency, ablation, downstream test | `src/`, `results/` |
 | 4 | Streamlit web app **LeafSynth** | `app/` |
 
@@ -64,7 +64,7 @@ leafsynth-diffusion/
 ├── src/            data.py  unet.py  schedules.py  diffusion.py  train.py  evaluate.py  downstream.py
 ├── app/            Home.py  utils.py  pages/ (Generate, Compare, Benchmarks, Dataset_Builder, Method)
 ├── notebooks/      train_on_colab.ipynb
-├── report/         phase1_comparative_study.md  phase2_proposal.md
+├── report/         LeafSynth_Report.docx  Phase1_Comparative_Study.docx  Phase2_Proposal.docx
 ├── results/        metrics.csv, downstream.csv, plots, sample grids (committed)
 ├── scripts/        download_data.sh  hf_upload.py  update_readme.py
 └── .streamlit/     config.toml (green theme)
@@ -100,7 +100,7 @@ python -m src.report
 
 Hyperparameter studies (`src/sweep.py`, `src/downstream.py --grid`): DDIM steps (linear vs cosine), η, guidance scale, x̂₀ clipping, training length (snapshots), batch size/latency/memory, learning rate, EMA decay, network width, label-dropout rate, cosine offset *s*, and the downstream grid (real fraction × synthetic amount × guidance, synthetic-only).
 
-The report is written to `report/LeafSynth_Report.{md,html,pdf}` (regenerate any time with `python -m src.report`; tables and numbers are read from `results/`, and the explanations were written for the committed results). Run a single stage with e.g. `python -m src.run_all --stages sweep_train report`.
+The report is written to `report/LeafSynth_Report.docx` (plus `.md`, and `.pdf` if Microsoft Word is installed). Regenerate any time with `python -m src.report`; tables and numbers are read from `results/`, and the explanations were written for the committed results. Run a single stage with e.g. `python -m src.run_all --stages sweep_train report`.
 
 ## Train on Google Colab (free T4) — alternative
 
@@ -138,7 +138,7 @@ Environment variables: `LEAFSYNTH_HF_REPO` (Hub repo to download checkpoints fro
 
 ## Results
 
-> Measured on an RTX 4060 Laptop GPU (100 epochs per model, one seed). Tables are filled from `results/` by `python scripts/update_readme.py`. Full analysis: [`report/LeafSynth_Report.pdf`](report/LeafSynth_Report.pdf).
+> Measured on an RTX 4060 Laptop GPU (100 epochs per model, one seed). Tables are filled from `results/` by `python scripts/update_readme.py`. Full analysis: [`report/LeafSynth_Report.docx`](report/LeafSynth_Report.docx) ([PDF](report/LeafSynth_Report.pdf)).
 
 **Headline:** DDIM with η = 1 and 50 steps is **20× faster** than DDPM-1000 for a modest FID cost (49.3 vs 45.1). Deterministic DDIM (η = 0), the original plan, was much worse (FID ≈ 118 with the cosine model), and the cosine schedule gave no consistent advantage over linear. Synthetic images made no measurable difference in the headline 10 %-real classifier test, With only 2 % real data (119 images) macro-F1 rose from 0.51 to 0.84, but the image generator had been trained on **all** the training photos, so this overstates what synthetic data could do in a real shortage.
 

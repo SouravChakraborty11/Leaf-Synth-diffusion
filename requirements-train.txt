@@ -9,3 +9,5 @@ tqdm
 kaggle
 tabulate
 markdown
+pypandoc_binary
+python-docx
