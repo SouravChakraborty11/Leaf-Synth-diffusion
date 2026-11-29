@@ -1,0 +1,32 @@
+wrote report\LeafSynth_Report.md and .html
+PDF not written
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "D:\genai\project\leafsynth-diffusion\src\report.py", line 932, in <module>
+    main()
+  File "D:\genai\project\leafsynth-diffusion\src\report.py", line 924, in main
+    r.build()
+  File "D:\genai\project\leafsynth-diffusion\src\report.py", line 860, in build
+    self.downstream_section(); self.hypotheses(); self.discussion(); self.conclusion()
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\genai\project\leafsynth-diffusion\src\report.py", line 719, in downstream_section
+    piv = grid.pivot(index="real_frac", columns="synth_per_class", values="macro_f1").reset_index()
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Sourav\AppData\Local\Programs\Python\Python312\Lib\site-packages\pandas\core\frame.py", line 13948, in pivot
+    return pivot(self, index=index, columns=columns, values=values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Sourav\AppData\Local\Programs\Python\Python312\Lib\site-packages\pandas\core\reshape\pivot.py", line 974, in pivot
+    result = cast("DataFrame", indexed.unstack(columns_listlike))  # type: ignore[arg-type]
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Sourav\AppData\Local\Programs\Python\Python312\Lib\site-packages\pandas\core\series.py", line 5013, in unstack
+    return unstack(self, level, fill_value, sort)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Sourav\AppData\Local\Programs\Python\Python312\Lib\site-packages\pandas\core\reshape\reshape.py", line 626, in unstack
+    unstacker = _Unstacker(
+                ^^^^^^^^^^^
+  File "C:\Users\Sourav\AppData\Local\Programs\Python\Python312\Lib\site-packages\pandas\core\reshape\reshape.py", line 184, in __init__
+    self._make_selectors()
+  File "C:\Users\Sourav\AppData\Local\Programs\Python\Python312\Lib\site-packages\pandas\core\reshape\reshape.py", line 265, in _make_selectors
+    raise ValueError("Index contains duplicate entries, cannot reshape")
+ValueError: Index contains duplicate entries, cannot reshape

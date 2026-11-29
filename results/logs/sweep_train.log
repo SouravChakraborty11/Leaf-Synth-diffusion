@@ -1,0 +1,86 @@
+C:\Users\Sourav\AppData\Local\Programs\Python\Python312\Lib\site-packages\torchmetrics\utilities\prints.py:43: UserWarning: Metric `Kernel Inception Distance` will save all extracted features in buffer. For large datasets this may lead to large memory footprint.
+  warnings.warn(*args, **kwargs)
+== train ref_cosine: {'schedule': 'cosine', 'lr': 0.0002, 'ema': 0.999, 'base': 32, 'p_uncond': 0.1, 'cosine_s': 0.008}
+  eval ref_cosine DDIM-50 w=1.0
+    FID=71.47 KID=0.0322 0.054s/img
+  eval ref_cosine DDIM-50 w=2.0
+    FID=74.67 KID=0.0305 0.113s/img
+  eval ref_cosine DDIM-50 w=4.0
+    FID=87.57 KID=0.0384 0.112s/img
+  eval ref_cosine DDIM-10 w=1.0
+    FID=90.94 KID=0.0546 0.011s/img
+  -> results\sweeps\train_sweep.csv (4 rows)
+== train linear: {'schedule': 'linear', 'lr': 0.0002, 'ema': 0.999, 'base': 32, 'p_uncond': 0.1, 'cosine_s': 0.008}
+  eval linear DDIM-50 w=1.0
+    FID=82.68 KID=0.0442 0.054s/img
+  eval linear DDIM-10 w=1.0
+    FID=116.78 KID=0.0879 0.011s/img
+  -> results\sweeps\train_sweep.csv (6 rows)
+== train lr1e-4: {'schedule': 'cosine', 'lr': 0.0001, 'ema': 0.999, 'base': 32, 'p_uncond': 0.1, 'cosine_s': 0.008}
+  eval lr1e-4 DDIM-50 w=1.0
+    FID=90.66 KID=0.0551 0.054s/img
+  eval lr1e-4 DDIM-10 w=1.0
+    FID=113.48 KID=0.0806 0.011s/img
+  -> results\sweeps\train_sweep.csv (8 rows)
+== train lr5e-4: {'schedule': 'cosine', 'lr': 0.0005, 'ema': 0.999, 'base': 32, 'p_uncond': 0.1, 'cosine_s': 0.008}
+  eval lr5e-4 DDIM-50 w=1.0
+    FID=68.03 KID=0.0277 0.054s/img
+  eval lr5e-4 DDIM-10 w=1.0
+    FID=92.57 KID=0.0486 0.011s/img
+  -> results\sweeps\train_sweep.csv (10 rows)
+== train ema0.99: {'schedule': 'cosine', 'lr': 0.0002, 'ema': 0.99, 'base': 32, 'p_uncond': 0.1, 'cosine_s': 0.008}
+  eval ema0.99 DDIM-50 w=1.0
+    FID=70.73 KID=0.0317 0.054s/img
+  eval ema0.99 DDIM-10 w=1.0
+    FID=90.65 KID=0.0527 0.011s/img
+  -> results\sweeps\train_sweep.csv (12 rows)
+== train ema0.9999: {'schedule': 'cosine', 'lr': 0.0002, 'ema': 0.9999, 'base': 32, 'p_uncond': 0.1, 'cosine_s': 0.008}
+  eval ema0.9999 DDIM-50 w=1.0
+    FID=71.47 KID=0.0327 0.054s/img
+  eval ema0.9999 DDIM-10 w=1.0
+    FID=90.94 KID=0.0542 0.011s/img
+  -> results\sweeps\train_sweep.csv (14 rows)
+== train base24: {'schedule': 'cosine', 'lr': 0.0002, 'ema': 0.999, 'base': 24, 'p_uncond': 0.1, 'cosine_s': 0.008}
+  eval base24 DDIM-50 w=1.0
+    FID=103.78 KID=0.0732 0.039s/img
+  eval base24 DDIM-10 w=1.0
+    FID=119.82 KID=0.0893 0.008s/img
+  -> results\sweeps\train_sweep.csv (16 rows)
+== train base40: {'schedule': 'cosine', 'lr': 0.0002, 'ema': 0.999, 'base': 40, 'p_uncond': 0.1, 'cosine_s': 0.008}
+  eval base40 DDIM-50 w=1.0
+    FID=64.85 KID=0.0258 0.078s/img
+  eval base40 DDIM-10 w=1.0
+    FID=83.12 KID=0.0463 0.016s/img
+  -> results\sweeps\train_sweep.csv (18 rows)
+== train pu0.0: {'schedule': 'cosine', 'lr': 0.0002, 'ema': 0.999, 'base': 32, 'p_uncond': 0.0, 'cosine_s': 0.008}
+  eval pu0.0 DDIM-50 w=1.0
+    FID=71.87 KID=0.0328 0.054s/img
+  eval pu0.0 DDIM-50 w=2.0
+    FID=250.66 KID=0.2381 0.112s/img
+  eval pu0.0 DDIM-50 w=4.0
+    FID=297.61 KID=0.3073 0.112s/img
+  eval pu0.0 DDIM-10 w=1.0
+    FID=90.27 KID=0.0551 0.011s/img
+  -> results\sweeps\train_sweep.csv (22 rows)
+== train pu0.2: {'schedule': 'cosine', 'lr': 0.0002, 'ema': 0.999, 'base': 32, 'p_uncond': 0.2, 'cosine_s': 0.008}
+  eval pu0.2 DDIM-50 w=1.0
+    FID=74.68 KID=0.0347 0.054s/img
+  eval pu0.2 DDIM-50 w=2.0
+    FID=76.23 KID=0.0328 0.112s/img
+  eval pu0.2 DDIM-50 w=4.0
+    FID=86.67 KID=0.0371 0.112s/img
+  eval pu0.2 DDIM-10 w=1.0
+    FID=96.86 KID=0.0585 0.011s/img
+  -> results\sweeps\train_sweep.csv (26 rows)
+== train s0.0: {'schedule': 'cosine', 'lr': 0.0002, 'ema': 0.999, 'base': 32, 'p_uncond': 0.1, 'cosine_s': 0.0}
+  eval s0.0 DDIM-50 w=1.0
+    FID=74.57 KID=0.0359 0.054s/img
+  eval s0.0 DDIM-10 w=1.0
+    FID=99.46 KID=0.0635 0.011s/img
+  -> results\sweeps\train_sweep.csv (28 rows)
+== train s0.05: {'schedule': 'cosine', 'lr': 0.0002, 'ema': 0.999, 'base': 32, 'p_uncond': 0.1, 'cosine_s': 0.05}
+  eval s0.05 DDIM-50 w=1.0
+    FID=72.53 KID=0.0343 0.054s/img
+  eval s0.05 DDIM-10 w=1.0
+    FID=85.47 KID=0.0484 0.011s/img
+  -> results\sweeps\train_sweep.csv (30 rows)

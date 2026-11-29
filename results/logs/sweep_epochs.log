@@ -1,0 +1,43 @@
+C:\Users\Sourav\AppData\Local\Programs\Python\Python312\Lib\site-packages\torchmetrics\utilities\prints.py:43: UserWarning: Metric `Kernel Inception Distance` will save all extracted features in buffer. For large datasets this may lead to large memory footprint.
+  warnings.warn(*args, **kwargs)
+  baseline epoch 10 DDIM-50
+    FID=141.93 KID=0.1247 0.054s/img
+  baseline epoch 10 DDIM-10
+    FID=187.38 KID=0.1672 0.011s/img
+  baseline epoch 25 DDIM-50
+    FID=77.06 KID=0.0376 0.054s/img
+  baseline epoch 25 DDIM-10
+    FID=107.12 KID=0.0755 0.011s/img
+  baseline epoch 50 DDIM-50
+    FID=64.36 KID=0.0239 0.053s/img
+  baseline epoch 50 DDIM-10
+    FID=92.55 KID=0.0580 0.011s/img
+  baseline epoch 75 DDIM-50
+    FID=60.35 KID=0.0208 0.054s/img
+  baseline epoch 75 DDIM-10
+    FID=88.80 KID=0.0549 0.011s/img
+  baseline epoch 100 DDIM-50
+    FID=57.47 KID=0.0184 0.053s/img
+  baseline epoch 100 DDIM-10
+    FID=88.28 KID=0.0541 0.011s/img
+  improved epoch 10 DDIM-50
+    FID=119.69 KID=0.0953 0.053s/img
+  improved epoch 10 DDIM-10
+    FID=146.53 KID=0.1205 0.011s/img
+  improved epoch 25 DDIM-50
+    FID=67.79 KID=0.0281 0.053s/img
+  improved epoch 25 DDIM-10
+    FID=86.53 KID=0.0482 0.011s/img
+  improved epoch 50 DDIM-50
+    FID=57.99 KID=0.0176 0.053s/img
+  improved epoch 50 DDIM-10
+    FID=89.64 KID=0.0443 0.011s/img
+  improved epoch 75 DDIM-50
+    FID=57.10 KID=0.0170 0.053s/img
+  improved epoch 75 DDIM-10
+    FID=91.67 KID=0.0427 0.011s/img
+  improved epoch 100 DDIM-50
+    FID=57.08 KID=0.0157 0.054s/img
+  improved epoch 100 DDIM-10
+    FID=93.72 KID=0.0437 0.011s/img
+  -> results\sweeps\epochs_curve.csv (20 rows)

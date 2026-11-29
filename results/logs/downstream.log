@@ -1,0 +1,8 @@
+real subset: 596 images (10% of 5964)
+{'setup': 'Real 10% only', 'n_real': 596, 'n_synthetic': 0, 'n_train_total': 596, 'accuracy': 0.8996983766555786, 'accuracy_std': 0.006787329912185669, 'macro_f1': 0.8849461078643799, 'macro_f1_std': 0.005650728940963745, 'test_images': 663, 'seeds': 2}
+{'setup': 'Real 10% + synthetic', 'n_real': 596, 'n_synthetic': 2000, 'n_train_total': 2596, 'accuracy': 0.8936651945114136, 'accuracy_std': 0.006787329912185669, 'macro_f1': 0.8785686492919922, 'macro_f1_std': 0.00875428318977356, 'test_images': 663, 'seeds': 2}
+{'setup': 'Real 100% (upper bound)', 'n_real': 5964, 'n_synthetic': 0, 'n_train_total': 5964, 'accuracy': 0.9871795177459717, 'accuracy_std': 0.0022624433040618896, 'macro_f1': 0.9848877191543579, 'macro_f1_std': 0.0021836161613464355, 'test_images': 663, 'seeds': 2}
+                     setup  n_real  n_synthetic  n_train_total  accuracy  accuracy_std  macro_f1  macro_f1_std  test_images  seeds
+0            Real 10% only     596            0            596    0.8997        0.0068    0.8849        0.0057          663      2
+1     Real 10% + synthetic     596         2000           2596    0.8937        0.0068    0.8786        0.0088          663      2
+2  Real 100% (upper bound)    5964            0           5964    0.9872        0.0023    0.9849        0.0022          663      2

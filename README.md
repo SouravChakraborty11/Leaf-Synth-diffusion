@@ -126,9 +126,8 @@ Dataset handling: class folders are found **recursively by normalised name** (lo
 
 ```bash
 pip install -r requirements.txt
-# get the checkpoints (either of):
+# the two trained models are included in checkpoints/; to fetch them from the Hub instead:
 python scripts/hf_upload.py download --repo YOUR_HF_USER/leafsynth-diffusion     # -> checkpoints/
-# or copy baseline.pt / improved.pt into checkpoints/
 streamlit run app/Home.py
 ```
 
@@ -194,7 +193,7 @@ git push -u origin main
 
 ## Deploy on Streamlit Community Cloud
 
-1. Make sure `results/` (and `requirements.txt`) are committed and `checkpoints/` is **not** (it is git-ignored). Upload checkpoints to the Hub: `python scripts/hf_upload.py upload --repo YOUR_HF_USER/leafsynth-diffusion` (use a public model repo, or add `HF_TOKEN` as a secret for a private one).
+1. `results/`, `requirements.txt` and the two final models are committed, so no extra step is needed. Optionally, to host the models on the Hub: `python scripts/hf_upload.py upload --repo YOUR_HF_USER/leafsynth-diffusion` (use a public model repo, or add `HF_TOKEN` as a secret for a private one).
 2. Go to <https://share.streamlit.io> → **Create app** → select your GitHub repo, branch `main`, main file path **`app/Home.py`**.
 3. **Advanced settings → Secrets**:
    ```toml

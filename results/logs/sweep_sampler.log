@@ -1,0 +1,88 @@
+C:\Users\Sourav\AppData\Local\Programs\Python\Python312\Lib\site-packages\torchmetrics\utilities\prints.py:43: UserWarning: Metric `Kernel Inception Distance` will save all extracted features in buffer. For large datasets this may lead to large memory footprint.
+  warnings.warn(*args, **kwargs)
+== sampler_steps.csv
+  baseline DDIM-5
+    FID=202.88 KID=0.1400 0.005s/img
+  baseline DDIM-10
+    FID=146.10 KID=0.0811 0.011s/img
+  baseline DDIM-25
+    FID=111.41 KID=0.0502 0.027s/img
+  baseline DDIM-50
+    FID=107.87 KID=0.0460 0.053s/img
+  baseline DDIM-100
+    FID=103.46 KID=0.0434 0.107s/img
+  baseline DDIM-250
+    FID=101.87 KID=0.0440 0.267s/img
+  improved DDIM-5
+    FID=197.77 KID=0.1224 0.005s/img
+  improved DDIM-10
+    FID=148.90 KID=0.0751 0.011s/img
+  improved DDIM-25
+    FID=130.08 KID=0.0623 0.027s/img
+  improved DDIM-50
+    FID=129.70 KID=0.0626 0.053s/img
+  improved DDIM-100
+    FID=129.75 KID=0.0640 0.107s/img
+  improved DDIM-250
+    FID=130.47 KID=0.0651 0.267s/img
+  -> results\sweeps\sampler_steps.csv (12 rows)
+== sampler_eta.csv
+  DDIM-10 eta=0.0
+    FID=148.90 KID=0.0760 0.011s/img
+  DDIM-10 eta=0.25
+    FID=149.24 KID=0.0788 0.011s/img
+  DDIM-10 eta=0.5
+    FID=132.49 KID=0.0666 0.011s/img
+  DDIM-10 eta=1.0
+    FID=93.72 KID=0.0438 0.011s/img
+  DDIM-25 eta=0.0
+    FID=130.08 KID=0.0625 0.027s/img
+  DDIM-25 eta=0.25
+    FID=118.12 KID=0.0563 0.027s/img
+  DDIM-25 eta=0.5
+    FID=103.43 KID=0.0453 0.027s/img
+  DDIM-25 eta=1.0
+    FID=64.01 KID=0.0232 0.027s/img
+  DDIM-50 eta=0.0
+    FID=129.70 KID=0.0633 0.053s/img
+  DDIM-50 eta=0.25
+    FID=117.69 KID=0.0552 0.053s/img
+  DDIM-50 eta=0.5
+    FID=95.03 KID=0.0404 0.053s/img
+  DDIM-50 eta=1.0
+    FID=57.08 KID=0.0159 0.053s/img
+  DDIM-100 eta=0.0
+    FID=129.75 KID=0.0640 0.107s/img
+  DDIM-100 eta=0.25
+    FID=118.72 KID=0.0563 0.107s/img
+  DDIM-100 eta=0.5
+    FID=93.27 KID=0.0372 0.107s/img
+  DDIM-100 eta=1.0
+    FID=56.58 KID=0.0134 0.107s/img
+  -> results\sweeps\sampler_eta.csv (16 rows)
+== sampler_guidance.csv
+  guidance w=1.0
+    FID=129.70 KID=0.0630 0.053s/img
+  guidance w=1.5
+    FID=123.66 KID=0.0572 0.112s/img
+  guidance w=2.0
+    FID=122.06 KID=0.0537 0.112s/img
+  guidance w=3.0
+    FID=118.21 KID=0.0523 0.112s/img
+  guidance w=5.0
+    FID=119.58 KID=0.0515 0.112s/img
+  -> results\sweeps\sampler_guidance.csv (5 rows)
+== sampler_clip.csv
+  DDIM-10 clip=True
+    FID=148.90 KID=0.0756 0.011s/img
+  DDIM-10 clip=False
+    FID=356.19 KID=0.4133 0.011s/img
+  DDIM-25 clip=True
+    FID=130.08 KID=0.0613 0.027s/img
+  DDIM-25 clip=False
+    FID=352.01 KID=0.4044 0.027s/img
+  DDIM-50 clip=True
+    FID=129.70 KID=0.0635 0.053s/img
+  DDIM-50 clip=False
+    FID=347.12 KID=0.3914 0.053s/img
+  -> results\sweeps\sampler_clip.csv (6 rows)

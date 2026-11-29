@@ -1,8 +1,10 @@
-# model weights (hosted on the Hugging Face Hub instead)
-checkpoints/
+# model weights: only the two final models are committed
+checkpoints/*
 *.pt
 *.pth
 !results/**/*.pt
+!checkpoints/baseline.pt
+!checkpoints/improved.pt
 # data
 data/
 *.zip
@@ -23,5 +25,4 @@ kaggle.json
 _prefix_backup/
 _verify/
 run*.log
-results/logs/
 results/metrics_partial.csv

@@ -1,0 +1,63 @@
+device=cuda real_test=663 n_gen=500
+C:\Users\Sourav\AppData\Local\Programs\Python\Python312\Lib\site-packages\torchmetrics\utilities\prints.py:43: UserWarning: Metric `Kernel Inception Distance` will save all extracted features in buffer. For large datasets this may lead to large memory footprint.
+  warnings.warn(*args, **kwargs)
+== Linear + DDPM-1000
+   FID=45.15 KID=0.0135 per-img=1.070s
+== Linear + DDIM-50
+   FID=98.36 KID=0.0459 per-img=0.053s
+== Cosine + DDPM-1000
+   FID=51.45 KID=0.0157 per-img=1.067s
+== Cosine + DDIM-100
+   FID=118.64 KID=0.0643 per-img=0.107s
+== Cosine + DDIM-50
+   FID=118.19 KID=0.0621 per-img=0.053s
+== Cosine + DDIM-25
+   FID=118.62 KID=0.0619 per-img=0.027s
+== Cosine + DDIM-10
+   FID=138.55 KID=0.0760 per-img=0.011s
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "D:\genai\project\leafsynth-diffusion\src\evaluate.py", line 198, in <module>
+    main()
+  File "D:\genai\project\leafsynth-diffusion\src\evaluate.py", line 107, in main
+    print(f"== {label}", flush=True)
+  File "C:\Users\Sourav\AppData\Local\Programs\Python\Python312\Lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode character '\u03b7' in position 21: character maps to <undefined>
+device=cuda real_test=663 n_gen=500
+C:\Users\Sourav\AppData\Local\Programs\Python\Python312\Lib\site-packages\torchmetrics\utilities\prints.py:43: UserWarning: Metric `Kernel Inception Distance` will save all extracted features in buffer. For large datasets this may lead to large memory footprint.
+  warnings.warn(*args, **kwargs)
+== Linear + DDPM-1000
+   FID=45.15 KID=0.0130 per-img=1.066s
+== Linear + DDIM-50
+   FID=98.36 KID=0.0465 per-img=0.053s
+== Cosine + DDPM-1000
+   FID=51.45 KID=0.0159 per-img=1.067s
+== Cosine + DDIM-100
+   FID=118.64 KID=0.0641 per-img=0.106s
+== Cosine + DDIM-50
+   FID=118.19 KID=0.0625 per-img=0.053s
+== Cosine + DDIM-25
+   FID=118.62 KID=0.0613 per-img=0.027s
+== Cosine + DDIM-10
+   FID=138.55 KID=0.0751 per-img=0.011s
+== Linear + DDIM-50 (η=1)
+   FID=49.89 KID=0.0181 per-img=0.053s
+== Cosine + DDIM-50 (η=1)
+   FID=49.34 KID=0.0155 per-img=0.053s
+== Cosine + DDIM-25 (η=1)
+   FID=56.88 KID=0.0237 per-img=0.027s
+                   config schedule sampler  steps  eta  n_images  guidance       fid  kid_mean  kid_std  latency_per_image_s  single_image_latency_s  total_time_s                              device  speedup_vs_baseline
+0      Linear + DDPM-1000   linear    ddpm   1000  1.0       500       1.0   45.1497    0.0130   0.0019               1.0660                 18.3933      532.9981  NVIDIA GeForce RTX 4060 Laptop GPU               1.0000
+1        Linear + DDIM-50   linear    ddim     50  0.0       500       1.0   98.3640    0.0465   0.0050               0.0533                  1.0260       26.6314  NVIDIA GeForce RTX 4060 Laptop GPU              20.0139
+2      Cosine + DDPM-1000   cosine    ddpm   1000  1.0       500       1.0   51.4519    0.0159   0.0031               1.0668                 19.6885      533.3755  NVIDIA GeForce RTX 4060 Laptop GPU               0.9993
+3       Cosine + DDIM-100   cosine    ddim    100  0.0       500       1.0  118.6444    0.0641   0.0059               0.1065                  1.8936       53.2266  NVIDIA GeForce RTX 4060 Laptop GPU              10.0137
+4        Cosine + DDIM-50   cosine    ddim     50  0.0       500       1.0  118.1881    0.0625   0.0061               0.0533                  0.9497       26.6527  NVIDIA GeForce RTX 4060 Laptop GPU              19.9979
+5        Cosine + DDIM-25   cosine    ddim     25  0.0       500       1.0  118.6235    0.0613   0.0063               0.0267                  0.5051       13.3332  NVIDIA GeForce RTX 4060 Laptop GPU              39.9752
+6        Cosine + DDIM-10   cosine    ddim     10  0.0       500       1.0  138.5531    0.0751   0.0063               0.0107                  0.1881        5.3426  NVIDIA GeForce RTX 4060 Laptop GPU              99.7637
+7  Linear + DDIM-50 (η=1)   linear    ddim     50  1.0       500       1.0   49.8924    0.0181   0.0026               0.0534                  0.9969       26.6849  NVIDIA GeForce RTX 4060 Laptop GPU              19.9738
+8  Cosine + DDIM-50 (η=1)   cosine    ddim     50  1.0       500       1.0   49.3371    0.0155   0.0023               0.0533                  0.9818       26.6689  NVIDIA GeForce RTX 4060 Laptop GPU              19.9858
+9  Cosine + DDIM-25 (η=1)   cosine    ddim     25  1.0       500       1.0   56.8810    0.0237   0.0028               0.0267                  0.6108       13.3379  NVIDIA GeForce RTX 4060 Laptop GPU              39.9611
+results written to results
