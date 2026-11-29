@@ -24,6 +24,7 @@ from .data import DISPLAY, load_cache
 from .schedules import make_schedule
 
 GREEN, DARK, GREY, LIGHT = "#2e7d32", "#1b5e20", "#9e9e9e", "#a5d6a7"
+LOGO = Path(__file__).resolve().parents[1] / "report" / "assets" / "christ_logo.jpeg"
 REPO = "https://github.com/SouravChakraborty11/Leaf-Synth-diffusion"
 plt.rcParams.update({"axes.grid": True, "grid.alpha": 0.3, "axes.spines.top": False, "axes.spines.right": False,
                      "font.size": 9})
@@ -511,11 +512,45 @@ def to_docx(md, folder, path):
     meta = ("---\ntitle: \"LeafSynth: Faster Diffusion Models for Crop Disease Images\"\n"
             "subtitle: \"Accelerating Class-Conditional Diffusion Models for Synthetic Crop Disease Image Generation "
             "using DDIM Sampling and Cosine Noise Scheduling\"\n"
-            "author:\n- \"Sourav Chakraborty (Reg. No. 2548050)\"\n- \"M.Sc. Data Science, Christ University\"\n"
-            f"date: \"{datetime.date.today():%d %B %Y}\"\n---\n\n")
+            "---\n\n")
     pypandoc.convert_text(meta + md, "docx", format="markdown", outputfile=str(path),
                           extra_args=[f"--resource-path={folder.resolve()}"])
     style(path)
+    cover(path)
+
+
+def cover(path):
+    """University front page, placed before the report body."""
+    from docx import Document
+    from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
+    from docx.shared import Mm, Pt, RGBColor
+    doc = Document(str(path))
+    first = doc.element.body[0]
+    day = datetime.date.today()
+    suffix = "th" if 10 <= day.day % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(day.day % 10, "th")
+
+    def line(parts=(), before=0, after=10):
+        p = doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        fmt = p.paragraph_format
+        fmt.space_before, fmt.space_after, fmt.first_line_indent = Pt(before), Pt(after), 0
+        for text, size, bold in parts:
+            r = p.add_run(text)
+            r.bold, r.font.size, r.font.name = bold, Pt(size), "Times New Roman"
+            r.font.color.rgb = RGBColor(0, 0, 0)
+        first.addprevious(p._p)
+        return p
+
+    line().add_run().add_picture(str(LOGO), width=Mm(135))
+    line([("Applied GenAI CAC", 22, True)], before=90, after=26)
+    line([("Name: ", 22, True), ("Sourav Chakraborty", 22, False)])
+    line([("Reg. No.- ", 22, True), ("2548050", 21, False)])
+    line([("Paper: ", 22, True), ("Applied GenAI", 20, False)], after=22)
+    line([("Faculty Guide: ", 22, True), ("Umarani Chellapandy", 20, False)])
+    line([("Date: ", 22, True), (f"{day.day}{suffix} {day:%B %Y}", 21, False)])
+    line().add_run().add_break(WD_BREAK.PAGE)
+    doc.sections[0].different_first_page_header_footer = True      # no page number on the front page
+    doc.save(str(path))
 
 
 def style(path):
