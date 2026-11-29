@@ -553,42 +553,53 @@ def cover(path):
     doc.save(str(path))
 
 
-def style(path):
-    """Plain, readable Word formatting: A4, bordered tables, one font, page numbers."""
+def style(path, sizes=(16, 14, 14)):
+    """Plain Word formatting: A4, Times New Roman, black, 12 pt body, bordered tables, page numbers.
+
+    sizes: point sizes for heading levels 1, 2 and 3. Headings become ordinary bold paragraphs, so Word shows no
+    collapse arrows.
+    """
     from docx import Document
     from docx.enum.table import WD_TABLE_ALIGNMENT
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.oxml import OxmlElement
     from docx.oxml.ns import qn
     from docx.shared import Mm, Pt, RGBColor
+    font, black = "Times New Roman", RGBColor(0, 0, 0)
     doc = Document(str(path))
     for s in doc.sections:
         s.page_width, s.page_height = Mm(210), Mm(297)
-        s.left_margin = s.right_margin = s.top_margin = s.bottom_margin = Mm(20)
+        s.left_margin = s.right_margin = s.top_margin = s.bottom_margin = Mm(25.4)
         p = s.footer.paragraphs[0]
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         field = OxmlElement("w:fldSimple"); field.set(qn("w:instr"), "PAGE")
         p._p.append(field)
     for st in doc.styles:
-        if st.type != 1:                     # paragraph styles only
+        if st.type not in (1, 2):            # paragraph and character styles
             continue
-        st.font.name = "Calibri"
-        fonts = st.element.get_or_add_rPr().get_or_add_rFonts()
+        rpr = st.element.get_or_add_rPr()
+        for tag in ("w:color", "w:u", "w:shd", "w:spacing"):
+            for e in rpr.findall(qn(tag)):
+                rpr.remove(e)
+        fonts = rpr.get_or_add_rFonts()
+        fonts.attrib.clear()
         for a in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
-            fonts.set(qn(a), "Calibri")
-        for a in ("w:asciiTheme", "w:hAnsiTheme", "w:cstheme", "w:eastAsiaTheme"):
-            fonts.attrib.pop(qn(a), None)
+            fonts.set(qn(a), font)
+        st.font.color.rgb = black
+        if st.type == 2:
+            st.font.size = None              # character styles follow their paragraph
+            continue
+        ppr = st.element.pPr
+        if ppr is not None:
+            for tag in ("w:shd", "w:pBdr"):
+                for e in ppr.findall(qn(tag)):
+                    ppr.remove(e)
+        st.font.size = Pt(12)
         name = st.name.lower()
-        if name.startswith("heading") or name in ("title", "subtitle"):
-            st.font.color.rgb = RGBColor(0x1B, 0x5E, 0x20)
-        sizes = {"title": 20, "subtitle": 12, "heading 1": 16, "heading 2": 13, "normal": 11,
-                 "compact": 9.5, "image caption": 9.5}
-        if name in sizes:
-            st.font.size = Pt(sizes[name])
-        if name == "image caption":
+        if name in ("image caption", "captioned figure"):
             st.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            st.font.italic = False
         if name == "captioned figure":
-            st.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
             st.paragraph_format.keep_with_next = True
     for t in doc.tables:
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -596,7 +607,7 @@ def style(path):
         borders = OxmlElement("w:tblBorders")
         for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
             e = OxmlElement(f"w:{edge}")
-            for k, v in (("val", "single"), ("sz", "4"), ("color", "A5D6A7")):
+            for k, v in (("val", "single"), ("sz", "4"), ("color", "000000")):
                 e.set(qn(f"w:{k}"), v)
             borders.append(e)
         look = pr.find(qn("w:tblLook"))
@@ -604,14 +615,26 @@ def style(path):
         for n, row in enumerate(t.rows):
             row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
             for cell in row.cells:
-                if n == 0:
-                    shd = OxmlElement("w:shd")
-                    shd.set(qn("w:val"), "clear"); shd.set(qn("w:fill"), "E8F5E9")
-                    cell._tc.get_or_add_tcPr().append(shd)
                 for p in cell.paragraphs:        # keep small tables on one page
                     p.paragraph_format.keep_with_next = n < len(t.rows) - 1
+                    if n == 0:
+                        for r in p.runs:
+                            r.bold = True
+    levels = {"title": sizes[0], "subtitle": 14, "heading 1": sizes[0], "heading 2": sizes[1],
+              "heading 3": sizes[2], "heading 4": sizes[2]}
     for p in doc.paragraphs:
-        if p.text.startswith("Table ") and p.runs and p.runs[0].bold:
+        name = p.style.name.lower()
+        if name in levels:
+            p.style = doc.styles["Normal"]
+            fmt = p.paragraph_format
+            fmt.keep_with_next, fmt.space_before, fmt.space_after = True, Pt(12), Pt(6)
+            if name in ("title", "subtitle"):
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            for r in p._p.iter(qn("w:r")):
+                from docx.text.run import Run
+                run = Run(r, p)
+                run.bold, run.font.size = True, Pt(levels[name])
+        elif p.text.startswith("Table ") and p.runs and p.runs[0].bold:
             p.paragraph_format.keep_with_next = True
     doc.save(str(path))
 
