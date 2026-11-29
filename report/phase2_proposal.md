@@ -1,6 +1,6 @@
 # Phase 2 — Proposal: Accelerating Diffusion Sampling
 
-**Author:** KISHORE K (RA2612052010004)
+**Author:** Sourav Chakraborty (Reg. No. 2548050), M.Sc. Data Science, Christ University
 
 **Architecture:** class-conditional denoising diffusion model (DDPM)
 **Limitation:** slow sampling — 1000 sequential network evaluations per image

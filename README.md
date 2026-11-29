@@ -2,7 +2,7 @@
 
 **Accelerating Class-Conditional Diffusion Models for Synthetic Crop Disease Image Generation using DDIM Sampling and Cosine Noise Scheduling**
 
-**Author:** KISHORE K (RA2612052010004) · GenAI assignment · MIT licence
+**Author:** Sourav Chakraborty (Reg. No. 2548050), M.Sc. Data Science, Christ University · GenAI assignment · MIT licence
 
 ---
 
@@ -214,4 +214,4 @@ git push -u origin main
 Ho et al. 2020 (DDPM) · Nichol & Dhariwal 2021 (cosine schedule) · Song et al. 2021 (DDIM) · Ho & Salimans 2022 (classifier-free guidance) · Hughes & Salathé 2015 (PlantVillage).
 
 ---
-© 2026 KISHORE K (RA2612052010004) — MIT licence.
+© 2026 Sourav Chakraborty (Reg. No. 2548050), M.Sc. Data Science, Christ University — MIT licence.

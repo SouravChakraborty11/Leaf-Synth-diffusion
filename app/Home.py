@@ -58,4 +58,4 @@ else:
     st.caption("Sample images appear here after `python -m src.evaluate` has been run.")
 
 st.divider()
-st.caption("Author: KISHORE K (RA2612052010004) · Class-conditional diffusion, implemented from scratch in PyTorch.")
+st.caption("Author: Sourav Chakraborty (Reg. No. 2548050), M.Sc. Data Science, Christ University · Class-conditional diffusion, implemented from scratch in PyTorch.")

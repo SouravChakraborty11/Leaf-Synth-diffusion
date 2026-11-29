@@ -511,7 +511,7 @@ def to_docx(md, folder, path):
     meta = ("---\ntitle: \"LeafSynth: Faster Diffusion Models for Crop Disease Images\"\n"
             "subtitle: \"Accelerating Class-Conditional Diffusion Models for Synthetic Crop Disease Image Generation "
             "using DDIM Sampling and Cosine Noise Scheduling\"\n"
-            "author: \"KISHORE K (RA2612052010004)\"\n"
+            "author:\n- \"Sourav Chakraborty (Reg. No. 2548050)\"\n- \"M.Sc. Data Science, Christ University\"\n"
             f"date: \"{datetime.date.today():%d %B %Y}\"\n---\n\n")
     pypandoc.convert_text(meta + md, "docx", format="markdown", outputfile=str(path),
                           extra_args=[f"--resource-path={folder.resolve()}"])

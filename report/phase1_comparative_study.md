@@ -1,6 +1,6 @@
 # Phase 1 — Comparative Study of Generative Architectures
 
-**Author:** KISHORE K (RA2612052010004)
+**Author:** Sourav Chakraborty (Reg. No. 2548050), M.Sc. Data Science, Christ University
 **Scope:** Transformers, GANs, VAEs and Diffusion models, compared on four axes: training stability, output quality, generation speed and latent-space interpretability. The comparison is qualitative and draws on the published literature; the quantitative evidence for the chosen architecture (diffusion) is produced in Phase 3.
 
 ---
