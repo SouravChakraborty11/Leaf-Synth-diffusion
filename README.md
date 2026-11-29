@@ -125,9 +125,9 @@ Dataset handling: class folders are found **recursively by normalised name** (lo
 ## Run the app locally
 
 ```bash
-pip install -r requirements.txt
-# the two trained models are included in checkpoints/; to fetch them from the Hub instead:
-python scripts/hf_upload.py download --repo YOUR_HF_USER/leafsynth-diffusion     # -> checkpoints/
+git clone https://github.com/SouravChakraborty11/Leaf-Synth-diffusion.git
+cd Leaf-Synth-diffusion
+pip install -r requirements.txt     # the two trained models are already in checkpoints/
 streamlit run app/Home.py
 ```
 
