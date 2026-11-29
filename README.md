@@ -187,7 +187,7 @@ ResNet18 trained on 10 % of the real training images vs. 10 % real + synthetic i
 cd leafsynth-diffusion
 gh repo create leafsynth-diffusion --public --source=. --remote=origin --push
 # or, without gh: create an empty repo on github.com, then
-git remote add origin https://github.com/YOUR_USER/leafsynth-diffusion.git
+git remote add origin https://github.com/SouravChakraborty11/Leaf-Synth-diffusion.git
 git push -u origin main
 ```
 
@@ -199,7 +199,7 @@ git push -u origin main
    ```toml
    LEAFSYNTH_HF_REPO = "YOUR_HF_USER/leafsynth-diffusion"
    ```
-4. Deploy. On first run the app downloads the checkpoints from the Hub. Streamlit Cloud is CPU-only, so counts are capped and DDIM-25 is the default.
+4. Deploy. The app uses the models included in the repo. Streamlit Cloud is CPU-only, so counts are capped and DDIM-25 is the default.
 
 ## Limitations
 
